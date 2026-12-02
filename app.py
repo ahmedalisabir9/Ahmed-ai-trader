@@ -1,7 +1,7 @@
 # AHMED AI TRADER - single-file version (generated). Educational analysis only; never places trades.
 
 # ======== config.py ========
-"""Central configuration, default settings and logging for AHMED AI TRADER."""
+# Central configuration, default settings and logging for AHMED AI TRADER.
 import logging
 from dataclasses import dataclass
 from logging.handlers import RotatingFileHandler
@@ -18,12 +18,23 @@ TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60}
 
 # Yahoo Finance symbols (free, public, may be delayed). Add your own here.
 MARKETS = {
-    "Forex": {"EUR/USD": "EURUSD=X", "GBP/USD": "GBPUSD=X", "USD/JPY": "JPY=X",
-              "AUD/USD": "AUDUSD=X", "USD/CAD": "CAD=X", "USD/CHF": "CHF=X"},
-    "Crypto": {"Bitcoin": "BTC-USD", "Ethereum": "ETH-USD", "Solana": "SOL-USD", "XRP": "XRP-USD"},
-    "Stocks": {"Apple": "AAPL", "Tesla": "TSLA", "Microsoft": "MSFT", "Amazon": "AMZN", "NVIDIA": "NVDA"},
-    "Commodities": {"Gold": "GC=F", "Crude Oil": "CL=F", "Silver": "SI=F"},
+    "Forex": {"EUR/USD": "EURUSD=X", "GBP/USD": "GBPUSD=X", "USD/JPY": "JPY=X", "AUD/USD": "AUDUSD=X",
+              "USD/CAD": "CAD=X", "USD/CHF": "CHF=X", "NZD/USD": "NZDUSD=X", "EUR/GBP": "EURGBP=X",
+              "EUR/JPY": "EURJPY=X", "GBP/JPY": "GBPJPY=X", "AUD/JPY": "AUDJPY=X", "EUR/AUD": "EURAUD=X",
+              "EUR/CAD": "EURCAD=X", "EUR/CHF": "EURCHF=X", "GBP/AUD": "GBPAUD=X", "GBP/CAD": "GBPCAD=X",
+              "GBP/CHF": "GBPCHF=X", "AUD/CAD": "AUDCAD=X", "CAD/JPY": "CADJPY=X", "CHF/JPY": "CHFJPY=X",
+              "NZD/JPY": "NZDJPY=X"},
+    "Crypto": {"Bitcoin": "BTC-USD", "Ethereum": "ETH-USD", "Solana": "SOL-USD", "XRP": "XRP-USD",
+               "Litecoin": "LTC-USD", "Dogecoin": "DOGE-USD", "Cardano": "ADA-USD", "BNB": "BNB-USD"},
+    "Stocks": {"Apple": "AAPL", "Tesla": "TSLA", "Microsoft": "MSFT", "Amazon": "AMZN", "NVIDIA": "NVDA",
+               "Google": "GOOGL", "Meta": "META"},
+    "Commodities": {"Gold": "GC=F", "Silver": "SI=F", "Crude Oil": "CL=F"},
 }
+PAIRS = {name: (group, sym) for group, d in MARKETS.items() for name, sym in d.items()}
+
+# trade time -> (candle size used, number of candles the trade lasts)
+EXPIRY = {"1 min": ("1m", 1), "2 min": ("1m", 2), "3 min": ("1m", 3), "5 min": ("5m", 1),
+          "15 min": ("15m", 1), "30 min": ("30m", 1), "1 hour": ("1h", 1)}
 
 RISK_WARNING = ("Educational analysis only. Signals are rule-based indicator readings, not predictions "
                 "and not guarantees. The score is NOT a probability of winning. Short-term and binary-style "
@@ -98,7 +109,7 @@ def setup_logging() -> None:
         root.addHandler(h)
 
 # ======== indicators/technical.py ========
-"""Technical indicators. Every indicator is causal: the value at row i only uses rows <= i."""
+# Technical indicators. Every indicator is causal: the value at row i only uses rows <= i.
 import numpy as np
 import pandas as pd
 
@@ -191,12 +202,11 @@ def add_indicators(df: pd.DataFrame, s) -> pd.DataFrame:
     return out
 
 # ======== signals/engine.py ========
-"""Transparent rule-based signal engine with a 0-100 indicator-alignment score.
-
-The score measures how many indicators agree. It is NOT a probability of winning.
-Points: EMA 25 | RSI up to 20 | MACD 25 | ADX up to 15 | candle pattern 10 | S/R room 5.
-BUY/SELL needs EMA + RSI + MACD + trend strength (ADX) all aligned AND score >= min_score.
-"""
+# Transparent rule-based signal engine with a 0-100 indicator-alignment score.
+# 
+# The score measures how many indicators agree. It is NOT a probability of winning.
+# Points: EMA 25 | RSI up to 20 | MACD 25 | ADX up to 15 | candle pattern 10 | S/R room 5.
+# BUY/SELL needs EMA + RSI + MACD + trend strength (ADX) all aligned AND score >= min_score.
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -311,13 +321,12 @@ def generate_signals(ind: pd.DataFrame, s) -> pd.DataFrame:
     return pd.DataFrame({"signal": sig, "score": score}, index=ind.index)
 
 # ======== backtesting/engine.py ========
-"""Backtesting. SIMULATED results only - never real trading results.
-
-No look-ahead: a signal uses data up to the close of candle i. The simulated entry is the OPEN of
-candle i+1 and the exit is the CLOSE of candle i+horizon. Signals whose exit is not yet available
-are not counted. Spread/slippage (cost_pct) is deducted from the price move; wins/losses are paid
-with a binary-style payout (win = +payout, loss = -1 stake, draw = 0).
-"""
+# Backtesting. SIMULATED results only - never real trading results.
+# 
+# No look-ahead: a signal uses data up to the close of candle i. The simulated entry is the OPEN of
+# candle i+1 and the exit is the CLOSE of candle i+horizon. Signals whose exit is not yet available
+# are not counted. Spread/slippage (cost_pct) is deducted from the price move; wins/losses are paid
+# with a binary-style payout (win = +payout, loss = -1 stake, draw = 0).
 from dataclasses import dataclass
 
 import numpy as np
@@ -389,13 +398,12 @@ def run_backtest(df: pd.DataFrame, s, non_overlapping: bool = True) -> BacktestR
     return BacktestResult(trades, stats, equity)
 
 # ======== backtesting/optimizer.py ========
-"""Optimizer with a train/test split.
-
-Settings are ranked using ONLY the first part of the candles (train). The best one is then judged on
-the last part (test) that was never used for choosing. Indicators are causal, so computing them on the
-full series leaks nothing. PASSED = still clearly above the break-even win rate on the test part.
-Passing is encouraging, NOT proof: confirm on a demo account first.
-"""
+# Optimizer with a train/test split.
+# 
+# Settings are ranked using ONLY the first part of the candles (train). The best one is then judged on
+# the last part (test) that was never used for choosing. Indicators are causal, so computing them on the
+# full series leaks nothing. PASSED = still clearly above the break-even win rate on the test part.
+# Passing is encouraging, NOT proof: confirm on a demo account first.
 import math
 from dataclasses import replace
 from itertools import product
@@ -420,7 +428,7 @@ def wilson_lower(wins: int, n: int, z: float = 1.64) -> float:
 
 
 def optimize(df: pd.DataFrame, base, train_frac=0.7, min_train_trades=40, min_test_trades=20,
-             top=5, margin=3.0):
+             top=5, margin=3.0, horizons=None):
     """Returns (top_candidates_df, combos_tried). Row 0 (best on TRAIN only) gives the verdict."""
     if len(df) < MIN_CANDLES:
         raise ValueError(f"Need at least {MIN_CANDLES} candles, got {len(df)}.")
@@ -433,7 +441,7 @@ def optimize(df: pd.DataFrame, base, train_frac=0.7, min_train_trades=40, min_te
         for adx_v, sc in product(GRID["min_adx"], GRID["min_score"]):
             s2 = replace(s1, min_adx=float(adx_v), min_score=sc)
             sigs = generate_signals(ind, s2)
-            for h in GRID["horizon"]:
+            for h in (horizons or GRID["horizon"]):
                 tried += 1
                 s3 = replace(s2, horizon_bars=h)
                 _, tr = simulate_trades(df.iloc[:split], sigs.iloc[:split], s3)
@@ -455,11 +463,10 @@ def optimize(df: pd.DataFrame, base, train_frac=0.7, min_train_trades=40, min_te
     return out.sort_values("train_wilson", ascending=False).head(top).reset_index(drop=True), tried
 
 # ======== services/data_provider.py ========
-"""Market-data providers + CSV validation.
-
-To add a data source: subclass DataProvider, implement fetch(), return a FetchResult.
-Never fabricate prices: if data cannot be fetched, return status "unavailable".
-"""
+# Market-data providers + CSV validation.
+# 
+# To add a data source: subclass DataProvider, implement fetch(), return a FetchResult.
+# Never fabricate prices: if data cannot be fetched, return status "unavailable".
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -570,7 +577,7 @@ def validate_ohlc(raw: pd.DataFrame):
     return df, errors, warns
 
 # ======== services/history.py ========
-"""Signal history stored in a local CSV. Unresolved signals stay 'pending' - never win or loss."""
+# Signal history stored in a local CSV. Unresolved signals stay 'pending' - never win or loss.
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -608,7 +615,7 @@ def log_signal(asset, symbol, tf, sig, s, path: Path = HISTORY_FILE) -> bool:
     if sig.signal == "WAIT":
         return False
     bar = pd.Timestamp(sig.bar_time).isoformat()
-    sid = f"{symbol}|{tf}|{bar}"
+    sid = f"{symbol}|{tf}|{s.horizon_bars}|{bar}"
     df = history_load(path)
     if (df["id"] == sid).any():
         return False
@@ -656,7 +663,7 @@ def history_stats(df: pd.DataFrame) -> dict:
             "win_rate": 100 * wins / (wins + losses) if wins + losses else None}
 
 # ======== services/notifier.py ========
-"""Optional Telegram alerts. Credentials come from the user (secrets/env/session) - never from code."""
+# Optional Telegram alerts. Credentials come from the user (secrets/env/session) - never from code.
 import logging
 import re
 
@@ -686,30 +693,74 @@ def send_message(token: str, chat_id: str, text: str, timeout: int = 10):
     return True, "Sent."
 
 # ======== components/styles.py ========
-"""Dark trading-terminal styling and HTML snippets."""
+# Clean dark styling and HTML snippets (readable on any phone theme).
 GREEN, RED, AMBER, BLUE = "#00c076", "#ff4d5e", "#f5a524", "#4da3ff"
 
 CSS = """
 <style>
-.stApp {background: linear-gradient(180deg,#070d1a 0%,#0b1426 100%);}
-html, body, [class*="css"] {font-family: 'Inter','Segoe UI',system-ui,sans-serif;}
-section[data-testid="stSidebar"] {background:#0a1222; border-right:1px solid #16233d;}
-.brand {font-size:1.9rem; font-weight:800; letter-spacing:.06em; color:#e6edf7;}
+#MainMenu, footer {visibility:hidden;}
+[data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {display:none !important;}
+.stApp {background: radial-gradient(1100px 520px at 50% -8%, #14295a 0%, #070d1a 62%) fixed;}
+[data-testid="stHeader"] {background:transparent;}
+.block-container {max-width:720px; padding:1.1rem 1rem 3rem 1rem;}
+html, body, [class*="css"] {font-family:-apple-system,'Inter','Segoe UI',system-ui,sans-serif;}
+.stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+[data-testid="stWidgetLabel"] p, [data-testid="stMarkdownContainer"] p, [data-testid="stExpander"] summary p,
+[data-testid="stRadio"] p, [data-testid="stToggle"] p, [data-testid="stMetricValue"], [data-testid="stMetricLabel"] p {color:#e6edf7 !important;}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {color:#8aa0c0 !important;}
+
+/* inputs */
+[data-baseweb="select"] > div {background:#101b30 !important; border:1px solid #22345a !important; border-radius:12px !important;}
+[data-baseweb="select"] div, [data-baseweb="select"] span, [data-baseweb="select"] input {color:#e6edf7 !important; -webkit-text-fill-color:#e6edf7 !important;}
+[data-baseweb="select"] svg {fill:#8aa0c0 !important;}
+[data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"] {background:#101b30 !important;}
+[data-baseweb="popover"] li, [data-baseweb="popover"] li * {color:#e6edf7 !important; background:transparent;}
+[data-baseweb="popover"] li:hover {background:#1b2d52 !important;}
+input, textarea {color:#e6edf7 !important; -webkit-text-fill-color:#e6edf7 !important;}
+[data-testid="stNumberInput"] > div > div, [data-testid="stTextInput"] > div > div {background:#101b30 !important; border-radius:12px !important;}
+
+/* buttons */
+.stButton > button, .stDownloadButton > button {width:100%; border-radius:14px; font-weight:700; padding:.7rem 1rem; background:#101b30; border:1px solid #22345a;}
+.stButton > button p, .stDownloadButton > button p {color:#e6edf7 !important;}
+.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"] {background:linear-gradient(135deg,#00c076,#00a566); border:0; font-size:1.1rem; padding:.85rem 1rem;}
+.stButton > button[kind="primary"] p, .stButton > button[data-testid="stBaseButton-primary"] p {color:#03140d !important;}
+
+/* top menu = pills */
+div[role="radiogroup"] {gap:.4rem; flex-wrap:wrap;}
+div[role="radiogroup"] label {background:#101b30; border:1px solid #22345a; padding:.3rem .85rem; border-radius:999px;}
+div[role="radiogroup"] label > div:first-child {display:none;}
+div[role="radiogroup"] label:has(input:checked) {background:#00c07622; border-color:#00c076;}
+
+/* cards */
+[data-testid="stExpander"] {border:1px solid #1d2f52 !important; border-radius:14px; background:#0b1426;}
+.brand {font-size:1.45rem; font-weight:800; letter-spacing:.05em; color:#e6edf7;}
 .brand span {color:#00c076;}
-.sub {color:#8aa0c0; font-size:.85rem; margin-bottom:.8rem;}
-.chip {display:inline-block; padding:.2rem .65rem; border-radius:999px; font-size:.78rem; font-weight:600; margin:0 .4rem .4rem 0; border:1px solid;}
+.sub {color:#8aa0c0; font-size:.82rem; margin-bottom:.6rem;}
+.h2 {font-size:1.25rem; font-weight:800; margin:.4rem 0 .1rem 0;}
+.muted {color:#8aa0c0; font-size:.85rem; margin-bottom:.7rem;}
+.hint {text-align:center; color:#8aa0c0; padding:1.3rem 0; font-size:.95rem;}
+.note {text-align:center; color:#f5a524; font-size:.85rem; margin:.5rem 0;}
+.chip {display:inline-block; padding:.18rem .6rem; border-radius:999px; font-size:.74rem; font-weight:600; margin:.5rem .35rem 0 0; border:1px solid;}
 .chip.ok {color:#00c076; border-color:#00c07655; background:#00c07612;}
 .chip.stale {color:#f5a524; border-color:#f5a52455; background:#f5a52412;}
 .chip.bad {color:#ff4d5e; border-color:#ff4d5e55; background:#ff4d5e12;}
 .chip.info {color:#4da3ff; border-color:#4da3ff55; background:#4da3ff12;}
-.sigcard {border-radius:16px; padding:1.1rem 1.2rem; background:#0e1729; border:1px solid #1c2c4a;}
-.sigcard .word {font-size:2.6rem; font-weight:800; line-height:1.1;}
-.sigcard .row {display:flex; justify-content:space-between; font-size:.85rem; padding:.18rem 0; color:#a9b8d0; border-bottom:1px dashed #16233d;}
-.sigcard .row b {color:#e6edf7; text-align:right;}
-.sigcard .risk {margin-top:.7rem; font-size:.72rem; color:#8aa0c0;}
-.bar {height:8px; border-radius:6px; background:#16233d; margin:.3rem 0 .5rem 0; overflow:hidden;}
-.bar div {height:100%;}
-@media (max-width: 768px) {.brand {font-size:1.35rem;} .sigcard .word {font-size:2rem;}}
+.trade {border-radius:22px; padding:1.4rem 1.2rem 1.1rem; background:linear-gradient(160deg,#101c36 0%,#0b1426 100%); border:1px solid #1d2f52; text-align:center; margin:.6rem 0;}
+.trade.buy {border-color:#00c07699; box-shadow:0 10px 36px #00c07625;}
+.trade.sell {border-color:#ff4d5e99; box-shadow:0 10px 36px #ff4d5e25;}
+.trade.wait {border-color:#f5a52466;}
+.trade .pair {color:#8aa0c0; font-size:.9rem; letter-spacing:.04em;}
+.trade .big {font-size:3.3rem; font-weight:800; line-height:1.1; margin:.25rem 0;}
+.trade .sub2 {font-size:1.05rem; font-weight:600; margin-bottom:.9rem; color:#e6edf7;}
+.trade .meter {height:8px; border-radius:6px; background:#16233d; overflow:hidden; margin:.2rem 0 .3rem 0;}
+.trade .meter div {height:100%;}
+.trade .mlabel {font-size:.76rem; color:#8aa0c0; margin-bottom:.9rem;}
+.trade .grid {display:flex; gap:.6rem;}
+.trade .grid > div {flex:1; background:#0a1222; border-radius:12px; padding:.55rem .3rem;}
+.trade .grid span {display:block; font-size:.7rem; color:#8aa0c0;}
+.trade .grid b {font-size:1rem; color:#e6edf7;}
+.trade .why {margin-top:.8rem; font-size:.82rem; color:#a9b8d0;}
+@media (max-width:480px) {.trade .big {font-size:2.7rem;}}
 </style>
 """
 
@@ -718,27 +769,25 @@ def chip(text: str, kind: str) -> str:
     return f'<span class="chip {kind}">{text}</span>'
 
 
-def signal_card(sig, asset, tf, generated_at, horizon_text, price_text, risk) -> str:
-    color = {"BUY": GREEN, "SELL": RED}.get(sig.signal, AMBER)
-    reasons = " ".join(sig.reasons)
-    bar_t = str(sig.bar_time)[:19] if sig.bar_time is not None else "-"
+def trade_card(sig, pair, expiry, price_text, age_text) -> str:
+    kind = sig.signal
+    color = {"BUY": GREEN, "SELL": RED}.get(kind, AMBER)
+    cls = {"BUY": "buy", "SELL": "sell"}.get(kind, "wait")
+    big = {"BUY": "&#9650; BUY", "SELL": "&#9660; SELL"}.get(kind, "&#9679; WAIT")
+    sub = {"BUY": f"Trade UP for {expiry}", "SELL": f"Trade DOWN for {expiry}"}.get(kind, "No trade right now")
+    why = " ".join(sig.reasons[:2])
     return (
-        f'<div class="sigcard" style="border-left:6px solid {color}">'
-        f'<div style="color:#8aa0c0;font-size:.8rem">{asset} &middot; {tf}</div>'
-        f'<div class="word" style="color:{color}">{sig.signal}</div>'
-        f'<div style="color:#a9b8d0;font-size:.82rem;margin-bottom:.4rem">{reasons}</div>'
-        f'<div class="row">Alignment score<b>{sig.score}/100</b></div>'
-        f'<div class="bar"><div style="width:{sig.score}%;background:{color}"></div></div>'
-        f'<div class="row">Entry reference<b>{price_text}</b></div>'
-        f'<div class="row">Analysis horizon<b>{horizon_text}</b></div>'
-        f'<div class="row">Last closed candle (UTC)<b>{bar_t}</b></div>'
-        f'<div class="row">Generated (UTC)<b>{generated_at}</b></div>'
-        f'<div class="row">Trend<b>{sig.trend}</b></div>'
-        f'<div class="risk">&#9888; {risk}</div></div>'
+        f'<div class="trade {cls}"><div class="pair">{pair} &middot; {expiry}</div>'
+        f'<div class="big" style="color:{color}">{big}</div><div class="sub2">{sub}</div>'
+        f'<div class="meter"><div style="width:{sig.score}%;background:{color}"></div></div>'
+        f'<div class="mlabel">Signal strength {sig.score}/100 &middot; not a chance of winning</div>'
+        f'<div class="grid"><div><span>Entry price</span><b>{price_text}</b></div>'
+        f'<div><span>Updated</span><b>{age_text}</b></div></div>'
+        f'<div class="why">{why}</div></div>'
     )
 
 # ======== components/charts.py ========
-"""Plotly charts: candlesticks + EMA + support/resistance, RSI, MACD, equity curve."""
+# Plotly charts: candlesticks + EMA + support/resistance, RSI, MACD, equity curve.
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -782,12 +831,27 @@ def equity_chart(equity: pd.Series, title: str) -> go.Figure:
                       margin=dict(l=10, r=10, t=40, b=10), title=title)
     return fig
 
+
+def simple_chart(ind: pd.DataFrame, title: str, bars: int = 60, skip_weekends: bool = False) -> go.Figure:
+    """Clean mobile chart: candles + the two EMAs only."""
+    d = ind.tail(bars)
+    fig = go.Figure(go.Candlestick(x=d.index, open=d["open"], high=d["high"], low=d["low"], close=d["close"],
+                                   increasing_line_color=GREEN, decreasing_line_color=RED, name="Price"))
+    fig.add_trace(go.Scatter(x=d.index, y=d["ema_fast"], name="EMA fast", line=dict(color=AMBER, width=1.5)))
+    fig.add_trace(go.Scatter(x=d.index, y=d["ema_slow"], name="EMA slow", line=dict(color=BLUE, width=1.5)))
+    if skip_weekends:
+        fig.update_xaxes(rangebreaks=[dict(bounds=["sat", "mon"])])
+    fig.update_layout(template="plotly_dark", paper_bgcolor=BG, plot_bgcolor=BG, height=340, title=title,
+                      margin=dict(l=6, r=6, t=40, b=6), xaxis_rangeslider_visible=False, dragmode=False,
+                      legend=dict(orientation="h", y=1.12), showlegend=True)
+    return fig
+
 # ======== app.py ========
-"""AHMED AI TRADER - educational market-analysis dashboard. Never places trades."""
+# AHMED AI TRADER - simple signal screen. Educational analysis only; never places trades.
 import logging
 import os
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import streamlit as st
@@ -795,9 +859,13 @@ import streamlit as st
 
 setup_logging()
 log = logging.getLogger("app")
-st.set_page_config(page_title=BRAND, page_icon="📈", layout="wide")
+st.set_page_config(page_title=BRAND, page_icon="📈", layout="centered", initial_sidebar_state="collapsed")
 st.markdown(CSS, unsafe_allow_html=True)
 
+# keep the choices when moving between pages
+for _k in ("pair", "expiry", "auto", "want", "page", "group", "expiry_b"):
+    if _k in st.session_state:
+        st.session_state[_k] = st.session_state[_k]
 if "settings" not in st.session_state:
     st.session_state.settings = Settings()
 S: Settings = st.session_state.settings
@@ -807,12 +875,13 @@ def fmt_price(p: float) -> str:
     return f"{p:,.5f}" if abs(p) < 10 else f"{p:,.2f}"
 
 
-@st.cache_data(ttl=60, show_spinner="Fetching market data...")
+@st.cache_data(ttl=15, show_spinner=False)
 def cached_fetch(symbol: str, tf: str, drop_last: bool) -> FetchResult:
     return YahooProvider().fetch(symbol, tf, drop_last)
 
 
 def get_dataset(sel: dict, tf: str):
+    """Candles for a pair (live) or for an uploaded CSV."""
     if sel["market"] == "CSV Upload":
         if sel["upload"] is None:
             return None
@@ -828,6 +897,11 @@ def get_dataset(sel: dict, tf: str):
     return cached_fetch(sel["symbol"], tf, S.drop_last_candle)
 
 
+def pair_sel(pair: str) -> dict:
+    group, symbol = PAIRS[pair]
+    return dict(market=group, asset=pair, symbol=symbol, upload=None)
+
+
 def telegram_creds():
     token, chat = st.session_state.get("tg_token"), st.session_state.get("tg_chat")
     token = token or os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -840,217 +914,202 @@ def telegram_creds():
     return (token, chat) if token and chat else None
 
 
-# ---------------------------------------------------------------- sidebar
-def sidebar():
-    st.sidebar.markdown(f'<div class="brand" style="font-size:1.3rem">📈 AHMED <span>AI</span> TRADER</div>',
-                        unsafe_allow_html=True)
-    page = st.sidebar.radio("Navigate", ["Dashboard", "Optimizer", "Backtesting", "Signal History", "Settings"],
-                            label_visibility="collapsed")
-    sel = None
-    if page in ("Dashboard", "Optimizer", "Backtesting"):
-        market = st.sidebar.selectbox("Market", list(MARKETS) + ["CSV Upload"])
-        upload = None
-        if market == "CSV Upload":
-            asset = st.sidebar.text_input("Asset name (label only)", "My asset", max_chars=30).strip() or "My asset"
-            symbol = "CSV:" + asset
-            upload = st.sidebar.file_uploader("OHLC CSV (time,open,high,low,close)", type=["csv"])
-            tf = st.sidebar.selectbox("Timeframe of this file", TIMEFRAMES, index=1)
-        else:
-            asset = st.sidebar.selectbox("Asset", list(MARKETS[market]))
-            symbol = MARKETS[market][asset]
-            tf = st.sidebar.selectbox("Timeframe", TIMEFRAMES, index=1)
-        if st.sidebar.button("🔄 Refresh data"):
-            st.cache_data.clear()
-            st.rerun()
-        sel = dict(market=market, asset=asset, symbol=symbol, tf=tf, upload=upload)
-    return page, sel
-
-
-def header(sub: str):
-    st.markdown(f'<div class="brand">📈 AHMED <span>AI</span> TRADER</div><div class="sub">{sub}</div>',
+def header():
+    st.markdown(f'<div class="brand">📈 AHMED <span>AI</span> TRADER</div>'
+                f'<div class="sub">Signal helper &middot; no trades are placed &middot; not financial advice</div>',
                 unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------- dashboard
-def page_dashboard(sel):
-    header("Educational market analysis. No trades are placed and no broker account is accessed.")
-    res = get_dataset(sel, sel["tf"])
-    if res is None:
-        st.info("Upload an OHLC CSV in the sidebar (see data/ohlc_template.csv for the format).")
+# ------------------------------------------------------------------ TRADE
+def show_signal(pair: str, expiry: str):
+    group, symbol = PAIRS[pair]
+    tf, h = EXPIRY[expiry]
+    s = replace(S, horizon_bars=h)
+    res = cached_fetch(symbol, tf, S.drop_last_candle)
+    if res.df is None or len(res.df) < 50:
+        st.error(f"No data for {pair} right now. {res.message} Try another pair, or tap Get signal again.")
         return
-    kind = {"ok": "ok", "stale": "stale", "csv": "info", "unavailable": "bad"}[res.status]
-    label = {"ok": "Connected", "stale": "STALE data", "csv": "Historical CSV", "unavailable": "UNAVAILABLE"}[res.status]
-    last_ts = f"{res.df.index[-1]:%Y-%m-%d %H:%M} UTC" if res.df is not None and len(res.df) else "-"
-    st.markdown(chip(f"● {label}", kind) + chip(res.source, "info") +
-                chip(f"Last candle: {last_ts}", "info") +
-                chip(f"Refreshed: {res.fetched_at:%H:%M:%S} UTC", "info"), unsafe_allow_html=True)
-    st.caption(res.message + " " + QUOTEX_NOTE)
-    for w in res.warnings:
-        st.warning(w)
-    if res.df is None:
-        st.error(res.message)
-        return
-
-    ind = add_indicators(res.df, S)
-    sig = evaluate_row(ind.iloc[-1], S, ind.index[-1])
-    if res.status == "stale":
+    ind = add_indicators(res.df, s)
+    sig = evaluate_row(ind.iloc[-1], s, ind.index[-1])
+    tfm = TF_MINUTES[tf]
+    age = (datetime.now(timezone.utc) - (ind.index[-1] + timedelta(minutes=tfm))).total_seconds()
+    too_old = age > max(2 * tfm, 3) * 60
+    if too_old:
         sig.signal, sig.score = "WAIT", 0
-        sig.reasons.insert(0, "Data is stale - signal withheld.")
-    if sel["market"] != "CSV Upload":
-        resolve_pending(res.df, sel["symbol"], sel["tf"])
-        if res.status == "ok":
-            log_signal(sel["asset"], sel["symbol"], sel["tf"], sig, S)
+        sig.reasons.insert(0, f"Market data is {int(age // 60)} min old - the market may be closed or the feed delayed.")
+    elif res.status == "ok":
+        resolve_pending(res.df, symbol, tf)
+        log_signal(pair, symbol, tf, sig, s)
+    age_text = f"{int(max(age, 0))} s ago" if age < 120 else f"{int(age // 60)} min ago"
+    st.markdown(trade_card(sig, pair, expiry, fmt_price(sig.entry_price), age_text), unsafe_allow_html=True)
+    if not too_old and age > tfm * 60:
+        st.markdown('<div class="note">A newer candle has closed - tap Get signal for a fresh one.</div>', unsafe_allow_html=True)
 
-    last, prev = ind["close"].iloc[-1], ind["close"].iloc[-2]
-    m = st.columns(4)
-    m[0].metric("Current price (last close)", fmt_price(last), f"{(last - prev) / prev * 100:+.3f}%")
-    m[1].metric("RSI 14", f"{ind['rsi'].iloc[-1]:.1f}" if pd.notna(ind["rsi"].iloc[-1]) else "-")
-    m[2].metric("MACD histogram", f"{ind['macd_hist'].iloc[-1]:.5g}")
-    m[3].metric("Trend", sig.trend)
+    # honest past check for this exact pair + trade time
+    try:
+        bt = run_backtest(res.df, s).stats
+    except ValueError:
+        bt = None
+    if bt and bt["wins"] + bt["losses"] >= 20:
+        wr, be = bt["win_rate"], bt["breakeven_win_rate"]
+        n = bt["wins"] + bt["losses"]
+        if wr >= be + 3:
+            st.success(f"Past check: {wr:.0f}% wins on the last {n} signals for {pair} ({expiry}). Needs {be:.0f}% to break even.")
+        else:
+            st.warning(f"Past check: only {wr:.0f}% wins on the last {n} signals for {pair} ({expiry}). "
+                       f"Needs {be:.0f}% to break even - higher risk.")
+    else:
+        st.info("Not enough past signals on this pair to check how it performed.")
+    st.caption(f"Past results are simulated on public data. {QUOTEX_NOTE}")
 
-    left, right = st.columns([1, 3])
-    with left:
-        horizon = f"{S.horizon_bars} x {sel['tf']} (~{S.horizon_bars * TF_MINUTES[sel['tf']]} min)"
-        st.markdown(signal_card(sig, sel["asset"], sel["tf"], f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}",
-                                       horizon, fmt_price(sig.entry_price), RISK_WARNING), unsafe_allow_html=True)
-        creds = telegram_creds()
-        if creds and sig.signal != "WAIT" and st.button("Send to Telegram"):
-            ok, msg = send_message(creds[0], creds[1],
-                                            format_signal_message(sel["asset"], sel["tf"], sig, horizon, RISK_WARNING))
-            (st.success if ok else st.error)(msg)
-    with right:
-        st.plotly_chart(price_chart(ind, f"{sel['asset']} - {sel['tf']}", S.chart_bars,
-                                           skip_weekends=sel["market"] == "Forex"))
+    kind = {"ok": "ok", "stale": "stale", "csv": "info", "unavailable": "bad"}[res.status]
+    label = {"ok": "Live data", "stale": "Old data", "csv": "CSV", "unavailable": "No data"}[res.status]
+    st.markdown(chip(f"● {label}", kind) + chip(f"Last candle {ind.index[-1]:%H:%M} UTC", "info") +
+                chip(f"{tf} candles", "info"), unsafe_allow_html=True)
 
-    with st.expander("Indicator confirmations", expanded=True):
+    with st.expander("📊 Chart"):
+        st.plotly_chart(simple_chart(ind, f"{pair} - {tf}", 60, skip_weekends=group == "Forex"),
+                        config={"displayModeBar": False})
+    with st.expander("Why this signal?"):
         if sig.confirmations:
             st.dataframe(pd.DataFrame(sig.confirmations), hide_index=True)
         for r in sig.reasons:
             st.write("• " + r)
-        st.caption("The score shows how many indicators agree. It is not a probability of winning.")
-
-    if sel["market"] != "CSV Upload":
-        h = history_load()
-        h = h[(h["symbol"] == sel["symbol"]) & (h["timeframe"] == sel["tf"])]
-        st.subheader("Verified results for this asset and timeframe")
-        st.caption("Only signals this app logged and later resolved from real candles. Pending signals are not counted.")
-        stt = history_stats(h)
-        c = st.columns(5)
-        c[0].metric("Logged", stt["total"]); c[1].metric("Wins", stt["wins"]); c[2].metric("Losses", stt["losses"])
-        c[3].metric("Pending", stt["pending"])
-        c[4].metric("Win rate", f"{stt['win_rate']:.1f}%" if stt["win_rate"] is not None else "n/a")
-        if len(h):
-            st.dataframe(h.tail(10).iloc[::-1][["bar_time", "signal", "entry_price", "exit_price", "outcome", "status"]],
-                         hide_index=True)
-
-    st.download_button("⬇ Download candles + indicators (CSV)", ind.to_csv().encode(),
-                       file_name=f"{sel['asset'].replace('/', '')}_{sel['tf']}_indicators.csv", mime="text/csv")
+        st.caption("Strength shows how many indicators agree. It is not a probability of winning.")
+    creds = telegram_creds()
+    if creds and sig.signal != "WAIT" and st.button("Send to Telegram", key="tg_send"):
+        ok, msg = send_message(creds[0], creds[1], format_signal_message(pair, tf, sig, expiry, RISK_WARNING))
+        (st.success if ok else st.error)(msg)
 
 
-# ---------------------------------------------------------------- optimizer
-def page_optimizer(sel):
-    header("Optimizer - looks for settings that also worked on data they were NOT tuned on.")
-    st.info("How it works: candles are split 70% / 30%. Settings are chosen using only the first 70%, then checked on the "
-            "last 30% the optimizer never saw. A setup is PASSED only if it beats the break-even win rate there too. "
-            "Most assets will FAIL - that is a useful answer: do not trade them with this strategy.")
-    live = sel["market"] != "CSV Upload"
-    tfs = [sel["tf"]] if not live else st.multiselect("Timeframes", TIMEFRAMES, default=[sel["tf"]])
+def page_trade():
+    c1, c2 = st.columns([3, 2])
+    pair = c1.selectbox("Pair (tap and type to search)", list(PAIRS), key="pair")
+    expiry = c2.selectbox("Trade time", list(EXPIRY), key="expiry")
+    auto = st.toggle("Auto-update every 10 seconds", key="auto")
+    if st.button("⚡ Get signal", type="primary", key="go"):
+        st.cache_data.clear()
+        st.session_state["want"] = True
+    if not st.session_state.get("want"):
+        st.markdown('<div class="hint">1. Choose a pair &nbsp; 2. Choose trade time &nbsp; 3. Tap <b>Get signal</b></div>',
+                    unsafe_allow_html=True)
+        return
+    view = st.fragment(run_every=10)(show_signal) if auto else show_signal
+    view(pair, expiry)
+
+
+# ------------------------------------------------------------------ BEST PAIRS
+def apply_best(pair, expiry, setup):
+    st.session_state["pair"], st.session_state["expiry"] = pair, expiry
+    st.session_state["settings"] = replace(st.session_state["settings"], **setup)
+    st.session_state["page"], st.session_state["want"] = "Trade", True
+
+
+def page_best():
+    st.markdown('<div class="h2">Best pairs</div><div class="muted">Scans a group and shows which pairs held up on data '
+                'the optimizer never saw. Most pairs will show "No edge" - that is a useful answer.</div>', unsafe_allow_html=True)
     c1, c2 = st.columns(2)
-    run_one = c1.button("Optimize this asset", type="primary")
-    run_scan = live and c2.button("Scan all assets in this market")
-    jobs = []
-    if run_one:
-        jobs = [(sel["asset"], sel["symbol"])]
-    elif run_scan:
-        jobs = list(MARKETS[sel["market"]].items())
-    if jobs and not tfs:
-        st.warning("Pick at least one timeframe.")
-        jobs = []
-    if jobs:
-        summary, validated = [], []
+    group = c1.selectbox("Group", list(MARKETS), key="group")
+    expiry = c2.selectbox("Trade time", list(EXPIRY), key="expiry_b")
+    if st.button("🔍 Find best pairs", type="primary", key="scan"):
+        tf, h = EXPIRY[expiry]
+        rows, items = [], list(MARKETS[group].items())
         prog = st.progress(0.0)
-        total, k = len(jobs) * len(tfs), 0
-        for asset, sym in jobs:
-            for t in tfs:
-                k += 1
-                prog.progress(k / total, text=f"{asset} {t}")
-                base = {"Asset": asset, "TF": t}
-                res = get_dataset(dict(sel, asset=asset, symbol=sym), t)
-                if res is None or res.df is None:
-                    summary.append({**base, "Verdict": "NO DATA"})
-                    continue
-                try:
-                    top, tried = optimize(res.df, S)
-                except ValueError:
-                    summary.append({**base, "Verdict": "TOO LITTLE DATA"})
-                    continue
-                if top.empty:
-                    summary.append({**base, "Verdict": "NOT ENOUGH SIGNALS"})
-                    continue
-                b = top.iloc[0]
-                summary.append({**base, "Setup": f"EMA {b.ema_fast}/{b.ema_slow}, ADX>={b.min_adx:g}, score>={b.min_score}, {b.horizon} candles",
-                                "Train win %": round(b.train_win, 1), "Test signals": int(b.test_trades),
-                                "Test win %": round(b.test_win, 1) if pd.notna(b.test_win) else None,
-                                "Break-even %": round(b.breakeven, 1), "Verdict": "PASSED" if b.passed else "FAILED"})
-                if b.passed and live:
-                    validated.append({"asset": asset, "symbol": sym, "tf": t, "ema_fast": int(b.ema_fast),
-                                      "ema_slow": int(b.ema_slow), "min_adx": float(b.min_adx),
-                                      "min_score": int(b.min_score), "horizon": int(b.horizon),
-                                      "test_win": float(b.test_win)})
-        prog.empty()
-        st.session_state["opt_summary"], st.session_state["validated"] = summary, validated
-    summary = st.session_state.get("opt_summary")
-    if summary:
-        st.subheader("Verdicts")
-        st.dataframe(pd.DataFrame(summary), hide_index=True)
-        st.caption("Win rates are simulated on public Yahoo data, not Quotex prices. PASSED is encouraging, not proof: "
-                   "confirm on a demo account first.")
-    val = st.session_state.get("validated", [])
-    if summary and not val:
-        st.warning("No setup passed. Best action: no trade (WAIT). Try other timeframes or assets, or collect more history.")
-    if val:
-        st.subheader("Live signals from PASSED setups")
-        rows = []
-        for v in val:
-            res = cached_fetch(v["symbol"], v["tf"], S.drop_last_candle)
+        for i, (pair, sym) in enumerate(items):
+            prog.progress((i + 1) / len(items), text=pair)
+            res = cached_fetch(sym, tf, S.drop_last_candle)
             if res.df is None:
+                rows.append({"pair": pair, "verdict": "No data"})
                 continue
-            sv = replace(S, ema_fast=v["ema_fast"], ema_slow=v["ema_slow"], min_adx=v["min_adx"],
-                         min_score=v["min_score"], horizon_bars=v["horizon"])
+            try:
+                top, _ = optimize(res.df, replace(S, horizon_bars=h), horizons=[h])
+            except ValueError:
+                rows.append({"pair": pair, "verdict": "Too little data"})
+                continue
+            if top.empty:
+                rows.append({"pair": pair, "verdict": "Too few signals"})
+                continue
+            b = top.iloc[0]
+            setup = dict(ema_fast=int(b.ema_fast), ema_slow=int(b.ema_slow), min_adx=float(b.min_adx), min_score=int(b.min_score))
+            sv = replace(S, horizon_bars=h, **setup)
             ind = add_indicators(res.df, sv)
-            sg = evaluate_row(ind.iloc[-1], sv, ind.index[-1])
-            if res.status != "ok":
-                sg.signal = "WAIT"
-            rows.append({"Asset": v["asset"], "TF": v["tf"], "Signal": sg.signal, "Score": sg.score,
-                         "Test win %": round(v["test_win"], 1), "Horizon": f"{v['horizon']} x {v['tf']}",
-                         "Last candle (UTC)": str(sg.bar_time)[:16]})
-        rows.sort(key=lambda r: (r["Signal"] == "WAIT", -r["Score"]))
-        if rows:
-            st.dataframe(pd.DataFrame(rows), hide_index=True)
-            st.caption("BUY/SELL rows at the top are the current best candidates. If everything says WAIT, the best trade is no trade.")
-        names = [f"{v['asset']} {v['tf']}" for v in val]
-        pick = st.selectbox("Use a PASSED setup on the Dashboard", names)
-        if st.button("Use these settings"):
-            v = val[names.index(pick)]
-            st.session_state.settings = replace(S, ema_fast=v["ema_fast"], ema_slow=v["ema_slow"], min_adx=v["min_adx"],
-                                                min_score=v["min_score"], horizon_bars=v["horizon"])
-            st.success("Saved. Open Dashboard and select the same asset and timeframe.")
+            now = evaluate_row(ind.iloc[-1], sv, ind.index[-1])
+            rows.append({"pair": pair, "verdict": "Passed" if b.passed else "No edge", "test_win": float(b.test_win) if pd.notna(b.test_win) else None,
+                         "test_n": int(b.test_trades), "now": now.signal, "setup": setup})
+        prog.empty()
+        st.session_state["best"] = {"expiry": expiry, "rows": rows}
+    best = st.session_state.get("best")
+    if not best:
+        return
+    rows = best["rows"]
+    rank = {"Passed": 0, "No edge": 1}
+    rows = sorted(rows, key=lambda r: (rank.get(r["verdict"], 2), -(r.get("test_win") or 0)))
+    st.dataframe(pd.DataFrame([{"Pair": r["pair"], "Result": ("✅ " if r["verdict"] == "Passed" else "❌ " if r["verdict"] == "No edge" else "") + r["verdict"],
+                                "Past win %": round(r["test_win"], 1) if r.get("test_win") is not None else None,
+                                "Signals tested": r.get("test_n"), "Signal now": r.get("now")} for r in rows]), hide_index=True)
+    st.caption(f"Trade time {best['expiry']}. Past win % comes from the 30% of candles the optimizer never saw. "
+               "Public data, not Quotex prices. Passed = encouraging, not proof - confirm on a demo account first.")
+    passed = [r for r in rows if r["verdict"] == "Passed"]
+    if not passed:
+        st.warning("No pair passed for this trade time. Best action: no trade. Try another group or trade time.")
+        return
+    pick = st.selectbox("Open a passed pair in Trade", [r["pair"] for r in passed], key="pick_pair")
+    r = next(x for x in passed if x["pair"] == pick)
+    st.button("Open in Trade", type="primary", key="open_trade", on_click=apply_best, args=(pick, best["expiry"], r["setup"]))
 
 
-# ---------------------------------------------------------------- backtesting
-def page_backtest(sel):
-    header("Historical backtesting - SIMULATED results, not real trading results.")
-    st.warning("Simulated results use past data, assumed payouts and costs. They do not predict future results "
-               "and never include Quotex OTC price differences.")
-    tfs = [sel["tf"]] if sel["market"] == "CSV Upload" else st.multiselect("Timeframes to test", TIMEFRAMES, default=[sel["tf"]])
-    st.caption(f"Settings in use: horizon {S.horizon_bars} candles, payout {S.payout_pct:g}%, cost {S.cost_pct:g}% (edit in Settings). "
-               "Entry = next candle open; exit = close after the horizon.")
-    if st.button("Run backtest", type="primary"):
+# ------------------------------------------------------------------ HISTORY
+def page_history():
+    st.markdown('<div class="h2">History</div><div class="muted">Wins and losses are filled in only from real candles after your '
+                'trade time. Unfinished signals stay "pending".</div>', unsafe_allow_html=True)
+    h = history_load()
+    if h.empty:
+        st.info("No signals saved yet. BUY/SELL signals are saved automatically when you tap Get signal.")
+        return
+    if st.button("Update pending results", key="resolve"):
+        n = 0
+        for (sym, tf), _ in h[h["status"] == "pending"].groupby(["symbol", "timeframe"]):
+            res = cached_fetch(sym, tf, S.drop_last_candle)
+            if res.df is not None:
+                n += resolve_pending(res.df, sym, tf)
+        st.success(f"Updated {n} signal(s).")
+        h = history_load()
+    pick = st.selectbox("Pair", ["All"] + sorted(h["asset"].dropna().unique()), key="hist_pair")
+    view = h if pick == "All" else h[h["asset"] == pick]
+    stt = history_stats(view)
+    c = st.columns(3)
+    c[0].metric("Wins", stt["wins"]); c[1].metric("Losses", stt["losses"])
+    c[2].metric("Win rate", f"{stt['win_rate']:.0f}%" if stt["win_rate"] is not None else "n/a")
+    st.caption(f"{stt['total']} saved, {stt['pending']} pending, {stt['draws']} draws.")
+    st.dataframe(view.iloc[::-1][["bar_time", "asset", "timeframe", "signal", "entry_price", "exit_price", "outcome", "status"]], hide_index=True)
+    st.download_button("⬇ Export (CSV)", view.to_csv(index=False).encode(), file_name="signal_history.csv", mime="text/csv")
+    st.caption("On the free server this list resets when the app restarts - export it now and then.")
+    with st.expander("Delete all"):
+        if st.checkbox("Yes, delete all saved signals") and st.button("Delete", key="wipe"):
+            history_save(pd.DataFrame(columns=HISTORY_COLUMNS))
+            st.rerun()
+
+
+# ------------------------------------------------------------------ BACKTEST
+def page_backtest():
+    st.markdown('<div class="h2">Backtest</div><div class="muted">SIMULATED results on past data. Not real trading results.</div>',
+                unsafe_allow_html=True)
+    with st.expander("Use my own CSV file instead"):
+        upload = st.file_uploader("CSV with time, open, high, low, close", type=["csv"])
+    if upload is not None:
+        sel = dict(market="CSV Upload", asset="My file", symbol="CSV:file", upload=upload)
+        tfs = [st.selectbox("Candle size of this file", TIMEFRAMES, index=0)]
+    else:
+        pair = st.selectbox("Pair", list(PAIRS), key="bt_pair")
+        sel = pair_sel(pair)
+        tfs = st.multiselect("Candle sizes to test", TIMEFRAMES, default=["1m"])
+    st.caption(f"Uses your Settings: {S.horizon_bars} candle(s) per trade, payout {S.payout_pct:g}%, cost {S.cost_pct:g}%.")
+    if st.button("Run backtest", type="primary", key="runbt"):
         results = {}
         for t in tfs:
             res = get_dataset(sel, t)
             if res is None or res.df is None:
-                st.error(f"{t}: {res.message if res else 'no CSV uploaded'}")
+                st.error(f"{t}: {res.message if res else 'no file'}")
                 continue
             try:
                 results[t] = run_backtest(res.df, S)
@@ -1061,69 +1120,29 @@ def page_backtest(sel):
     if not bt or not bt[1]:
         return
     asset, results = bt
-    st.subheader(f"Results - {asset} (SIMULATED)")
     rows = []
     for t, r in results.items():
-        s_ = r.stats
-        rows.append({"Timeframe": t, "Candles": s_["bars"], "Signals": s_["signals"], "Wins": s_["wins"],
-                     "Losses": s_["losses"], "Draws": s_["draws"],
-                     "Win rate %": round(s_["win_rate"], 1) if s_["win_rate"] is not None else None,
-                     "Break-even %": round(s_["breakeven_win_rate"], 1),
-                     "Profit factor": round(s_["profit_factor"], 2) if s_["profit_factor"] is not None else None,
-                     "Net P&L (stakes)": round(s_["net_pnl"], 2), "Max drawdown (stakes)": round(s_["max_drawdown"], 2)})
+        x = r.stats
+        rows.append({"Candles": t, "Signals": x["signals"], "Wins": x["wins"], "Losses": x["losses"],
+                     "Win %": round(x["win_rate"], 1) if x["win_rate"] is not None else None,
+                     "Needs %": round(x["breakeven_win_rate"], 1),
+                     "Profit factor": round(x["profit_factor"], 2) if x["profit_factor"] is not None else None,
+                     "Net (stakes)": round(x["net_pnl"], 2), "Max drawdown": round(x["max_drawdown"], 2)})
+    st.markdown(f"**{asset}** (simulated)")
     st.dataframe(pd.DataFrame(rows), hide_index=True)
-    st.caption("A strategy needs a win rate above the break-even % just to cover losses at this payout.")
-    t = st.selectbox("Show details for", list(results))
+    t = st.selectbox("Details for", list(results), key="bt_detail")
     r = results[t]
     if len(r.equity):
-        st.plotly_chart(equity_chart(r.equity, f"Simulated cumulative P&L - {t}"))
-        st.dataframe(r.trades.tail(200).iloc[::-1], hide_index=True)
-        st.download_button("⬇ Download simulated trades (CSV)", r.trades.to_csv(index=False).encode(),
-                           file_name=f"backtest_{t}.csv", mime="text/csv")
+        st.plotly_chart(equity_chart(r.equity, f"Simulated profit/loss - {t}"), config={"displayModeBar": False})
+        st.download_button("⬇ Download trades (CSV)", r.trades.to_csv(index=False).encode(), file_name=f"backtest_{t}.csv", mime="text/csv")
     else:
-        st.info("No signals were generated in this period.")
+        st.info("No signals in this period.")
 
 
-# ---------------------------------------------------------------- history
-def page_history():
-    header("Signal history - outcomes come from real candles after the horizon; unresolved signals stay pending.")
-    h = history_load()
-    if h.empty:
-        st.info("No signals logged yet. Open the Dashboard with a live market; BUY/SELL signals are logged automatically.")
-        return
-    if st.button("Resolve pending outcomes now"):
-        n = 0
-        for (sym, tf), _ in h[h["status"] == "pending"].groupby(["symbol", "timeframe"]):
-            if str(sym).startswith("CSV:"):
-                continue
-            res = cached_fetch(sym, tf, S.drop_last_candle)
-            if res.df is not None:
-                n += resolve_pending(res.df, sym, tf)
-        st.success(f"Resolved/updated {n} signal(s).")
-        h = history_load()
-    assets = ["All"] + sorted(h["asset"].dropna().unique())
-    pick = st.selectbox("Asset", assets)
-    view = h if pick == "All" else h[h["asset"] == pick]
-    stt = history_stats(view)
-    c = st.columns(6)
-    c[0].metric("Signals", stt["total"]); c[1].metric("Wins", stt["wins"]); c[2].metric("Losses", stt["losses"])
-    c[3].metric("Draws", stt["draws"]); c[4].metric("Pending", stt["pending"])
-    c[5].metric("Win rate", f"{stt['win_rate']:.1f}%" if stt["win_rate"] is not None else "n/a")
-    st.dataframe(view.iloc[::-1][["bar_time", "asset", "timeframe", "signal", "entry_price", "score",
-                                   "horizon_bars", "exit_price", "outcome", "status"]], hide_index=True)
-    st.download_button("⬇ Export history (CSV)", view.to_csv(index=False).encode(), file_name="signal_history.csv", mime="text/csv")
-    st.caption("Note: on Streamlit Community Cloud the history file resets when the app restarts. Export regularly.")
-    with st.expander("Danger zone"):
-        if st.checkbox("I understand this deletes all logged signals") and st.button("Clear history"):
-            history_save(pd.DataFrame(columns=HISTORY_COLUMNS))
-            st.rerun()
-
-
-# ---------------------------------------------------------------- settings
+# ------------------------------------------------------------------ SETTINGS
 def page_settings():
-    header("Strategy, indicator and dashboard settings (kept for this browser session).")
+    st.markdown('<div class="h2">Settings</div><div class="muted">Advanced. The defaults are fine to start.</div>', unsafe_allow_html=True)
     with st.form("settings"):
-        st.subheader("Indicators")
         a, b, c = st.columns(3)
         ema_fast = a.number_input("EMA fast", 2, 200, S.ema_fast)
         ema_slow = b.number_input("EMA slow", 3, 200, S.ema_slow)
@@ -1132,61 +1151,51 @@ def page_settings():
         macd_fast = a.number_input("MACD fast", 2, 100, S.macd_fast)
         macd_slow = b.number_input("MACD slow", 3, 100, S.macd_slow)
         macd_signal = c.number_input("MACD signal", 2, 50, S.macd_signal)
-        st.subheader("Strategy")
         a, b, c = st.columns(3)
-        min_adx = a.number_input("Minimum ADX (trend strength)", 0.0, 60.0, float(S.min_adx), 1.0)
-        min_score = b.number_input("Minimum score for BUY/SELL", 0, 100, S.min_score)
-        horizon = c.number_input("Horizon (candles)", 1, 50, S.horizon_bars)
+        min_adx = a.number_input("Min trend strength (ADX)", 0.0, 60.0, float(S.min_adx), 1.0)
+        min_score = b.number_input("Min strength score", 0, 100, S.min_score)
+        horizon = c.number_input("Backtest candles/trade", 1, 50, S.horizon_bars)
         a, b, c = st.columns(3)
-        sr = a.number_input("Support/resistance lookback", 5, 200, S.sr_lookback)
+        sr = a.number_input("Support/resistance candles", 5, 200, S.sr_lookback)
         rsi_x = b.number_input("RSI exhaustion level", 50, 100, S.rsi_extreme)
         adx_p = c.number_input("ADX period", 2, 100, S.adx_period)
-        st.subheader("Backtest assumptions and dashboard")
-        a, b, c = st.columns(3)
+        a, b = st.columns(2)
         payout = a.number_input("Payout %", 50.0, 100.0, float(S.payout_pct), 1.0)
         cost = b.number_input("Cost (% of price)", 0.0, 1.0, float(S.cost_pct), 0.001, format="%.4f")
-        bars = c.number_input("Chart candles", 50, 1000, S.chart_bars)
         drop = st.checkbox("Ignore the still-forming last candle (recommended)", S.drop_last_candle)
         if st.form_submit_button("Save settings", type="primary"):
             new = Settings(int(ema_fast), int(ema_slow), int(rsi_period), int(rsi_x), int(macd_fast), int(macd_slow),
                            int(macd_signal), int(adx_p), float(min_adx), int(sr), int(min_score), int(horizon),
-                           float(payout), float(cost), int(bars), bool(drop))
+                           float(payout), float(cost), S.chart_bars, bool(drop))
             errs = new.validate()
             if errs:
                 for e in errs:
                     st.error(e)
             else:
                 st.session_state.settings = new
-                st.success("Settings saved.")
+                st.success("Saved.")
                 st.rerun()
-    if st.button("Reset to defaults"):
+    if st.button("Reset to defaults", key="reset"):
         st.session_state.settings = Settings()
         st.rerun()
-    st.subheader("Telegram alerts (optional)")
-    st.caption("Best practice: put TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Streamlit secrets or environment variables. "
-               "Values typed here live only in this session's memory and are never saved to disk.")
+    st.markdown("**Telegram alerts (optional)**")
+    st.caption("Better: put TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Streamlit secrets. Values typed here stay only in this session.")
     tok = st.text_input("Bot token", type="password", value=st.session_state.get("tg_token", ""))
     chat = st.text_input("Chat ID", value=st.session_state.get("tg_chat", ""))
-    if st.button("Save & send test message"):
+    if st.button("Save & send test message", key="tg_test"):
         st.session_state.tg_token, st.session_state.tg_chat = tok.strip(), chat.strip()
         ok, msg = send_message(tok.strip(), chat.strip(), "AHMED AI TRADER test message. No trading signal.")
         (st.success if ok else st.error)(msg)
 
 
-page, sel = sidebar()
+# ------------------------------------------------------------------ MAIN
+header()
+page = st.radio("Menu", ["Trade", "Best Pairs", "History", "Backtest", "Settings"], horizontal=True,
+                label_visibility="collapsed", key="page")
 try:
-    if page == "Dashboard":
-        page_dashboard(sel)
-    elif page == "Optimizer":
-        page_optimizer(sel)
-    elif page == "Backtesting":
-        page_backtest(sel)
-    elif page == "Signal History":
-        page_history()
-    else:
-        page_settings()
+    {"Trade": page_trade, "Best Pairs": page_best, "History": page_history,
+     "Backtest": page_backtest, "Settings": page_settings}[page]()
 except Exception:
     log.exception("Unhandled error on page %s", page)
-    st.error("Something went wrong. Details were written to logs/app.log. Try Refresh, or change the settings.")
-st.markdown("---")
+    st.error("Something went wrong. Please tap Get signal again, or change the pair.")
 st.caption("⚠ " + RISK_WARNING)
