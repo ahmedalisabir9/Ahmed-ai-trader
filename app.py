@@ -30,6 +30,12 @@ MARKETS = {
                "Google": "GOOGL", "Meta": "META"},
     "Commodities": {"Gold": "GC=F", "Silver": "SI=F", "Crude Oil": "CL=F"},
 }
+# Quotex OTC prices are made by the broker and are NOT publicly available. These entries use the REAL market
+# price of the same pair as a rough PROXY and are always labelled as such in the app.
+OTC_GROUP = "Quotex OTC (proxy)"
+_OTC_SOURCE = {**MARKETS["Forex"], "USD/PKR": "PKR=X", "USD/INR": "INR=X", "USD/BDT": "BDT=X", "USD/BRL": "BRL=X",
+               "USD/MXN": "MXN=X", "USD/TRY": "TRY=X", "USD/ZAR": "ZAR=X"}
+MARKETS[OTC_GROUP] = {f"{name} OTC": sym for name, sym in _OTC_SOURCE.items()}
 PAIRS = {name: (group, sym) for group, d in MARKETS.items() for name, sym in d.items()}
 
 # trade time -> (candle size used, number of candles the trade lasts)
@@ -758,7 +764,7 @@ div[role="radiogroup"] label:has(input:checked) {background:#00c07622; border-co
 .trade .grid {display:flex; gap:.6rem;}
 .trade .grid > div {flex:1; background:#0a1222; border-radius:12px; padding:.55rem .3rem;}
 .trade .grid span {display:block; font-size:.7rem; color:#8aa0c0;}
-.trade .grid b {font-size:1rem; color:#e6edf7;}
+.trade .grid b {font-size:.92rem; color:#e6edf7;}
 .trade .why {margin-top:.8rem; font-size:.82rem; color:#a9b8d0;}
 @media (max-width:480px) {.trade .big {font-size:2.7rem;}}
 </style>
@@ -769,7 +775,7 @@ def chip(text: str, kind: str) -> str:
     return f'<span class="chip {kind}">{text}</span>'
 
 
-def trade_card(sig, pair, expiry, price_text, age_text) -> str:
+def trade_card(sig, pair, expiry, price_text, age_text, time_text="") -> str:
     kind = sig.signal
     color = {"BUY": GREEN, "SELL": RED}.get(kind, AMBER)
     cls = {"BUY": "buy", "SELL": "sell"}.get(kind, "wait")
@@ -782,9 +788,25 @@ def trade_card(sig, pair, expiry, price_text, age_text) -> str:
         f'<div class="meter"><div style="width:{sig.score}%;background:{color}"></div></div>'
         f'<div class="mlabel">Signal strength {sig.score}/100 &middot; not a chance of winning</div>'
         f'<div class="grid"><div><span>Entry price</span><b>{price_text}</b></div>'
+        f'<div><span>Signal time (PKT)</span><b>{time_text}</b></div>'
         f'<div><span>Updated</span><b>{age_text}</b></div></div>'
         f'<div class="why">{why}</div></div>'
     )
+
+# ======== components/timer.py ========
+# Browser-side countdown to the next candle (uses the phone clock, UTC candle boundaries).
+def countdown_html(tf_minutes: int) -> str:
+    return """<style>body{margin:0;background:transparent;font-family:-apple-system,'Segoe UI',system-ui,sans-serif;color:#e6edf7}
+.b{border:1px solid #1d2f52;border-radius:16px;background:#0b1426;padding:.7rem .9rem;text-align:center}
+.l{font-size:.75rem;color:#8aa0c0}.t{font-size:1.9rem;font-weight:800;letter-spacing:.04em}.s{font-size:.72rem;color:#8aa0c0}</style>
+<div class="b"><div class="l" id="l">Next candle in</div><div class="t" id="t">--</div>
+<div class="s">Tap <b>Get signal</b> about 5 seconds after a new candle starts</div></div>
+<script>const P=""" + str(tf_minutes * 60) + """;
+function f(n){n=Math.max(0,Math.floor(n));return n>=60?Math.floor(n/60)+":"+String(n%60).padStart(2,"0"):n+" s"}
+function tick(){const now=Date.now()/1000,since=now%P,left=P-since,t=document.getElementById("t"),l=document.getElementById("l");
+if(since<8){l.textContent="New candle started "+Math.floor(since)+" s ago";t.textContent="Tap Get signal";t.style.color="#00c076"}
+else{l.textContent="Next candle in";t.textContent=f(left);t.style.color=left<=10?"#f5a524":"#e6edf7"}}
+tick();setInterval(tick,250);</script>"""
 
 # ======== components/charts.py ========
 # Plotly charts: candlesticks + EMA + support/resistance, RSI, MACD, equity curve.
@@ -855,6 +877,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as st_components
 
 
 setup_logging()
@@ -914,6 +937,17 @@ def telegram_creds():
     return (token, chat) if token and chat else None
 
 
+def show_html(html: str, height: int) -> None:
+    """Small embedded HTML box (uses st.iframe on new Streamlit, the old API on older versions)."""
+    if hasattr(st, "iframe"):
+        st.iframe(html, height=height)
+    else:
+        st_components.html(html, height=height)
+
+
+PKT = timezone(timedelta(hours=5))   # Pakistan time (no daylight saving)
+
+
 def header():
     st.markdown(f'<div class="brand">📈 AHMED <span>AI</span> TRADER</div>'
                 f'<div class="sub">Signal helper &middot; no trades are placed &middot; not financial advice</div>',
@@ -928,6 +962,7 @@ def show_signal(pair: str, expiry: str):
     res = cached_fetch(symbol, tf, S.drop_last_candle)
     if res.df is None or len(res.df) < 50:
         st.error(f"No data for {pair} right now. {res.message} Try another pair, or tap Get signal again.")
+        show_html(countdown_html(TF_MINUTES[tf]), 96)
         return
     ind = add_indicators(res.df, s)
     sig = evaluate_row(ind.iloc[-1], s, ind.index[-1])
@@ -937,11 +972,18 @@ def show_signal(pair: str, expiry: str):
     if too_old:
         sig.signal, sig.score = "WAIT", 0
         sig.reasons.insert(0, f"Market data is {int(age // 60)} min old - the market may be closed or the feed delayed.")
+        if group in ("Forex", OTC_GROUP):
+            sig.reasons.append("Forex is closed on weekends. Quotex OTC stays open but has no public price feed, so no signal. Crypto trades 24/7.")
     elif res.status == "ok":
         resolve_pending(res.df, symbol, tf)
         log_signal(pair, symbol, tf, sig, s)
     age_text = f"{int(max(age, 0))} s ago" if age < 120 else f"{int(age // 60)} min ago"
-    st.markdown(trade_card(sig, pair, expiry, fmt_price(sig.entry_price), age_text), unsafe_allow_html=True)
+    sig_time = (ind.index[-1] + timedelta(minutes=tfm)).astimezone(PKT).strftime("%H:%M:%S")
+    st.markdown(trade_card(sig, pair, expiry, fmt_price(sig.entry_price), age_text, sig_time), unsafe_allow_html=True)
+    show_html(countdown_html(tfm), 96)
+    if group == OTC_GROUP:
+        st.warning("OTC proxy: this uses the REAL market price of the pair as an estimate. Quotex OTC prices are made by "
+                   "Quotex and can differ a lot (especially at night and on weekends). Treat this signal as weak.")
     if not too_old and age > tfm * 60:
         st.markdown('<div class="note">A newer candle has closed - tap Get signal for a fresh one.</div>', unsafe_allow_html=True)
 
@@ -1009,7 +1051,7 @@ def page_best():
     st.markdown('<div class="h2">Best pairs</div><div class="muted">Scans a group and shows which pairs held up on data '
                 'the optimizer never saw. Most pairs will show "No edge" - that is a useful answer.</div>', unsafe_allow_html=True)
     c1, c2 = st.columns(2)
-    group = c1.selectbox("Group", list(MARKETS), key="group")
+    group = c1.selectbox("Group", [g for g in MARKETS if g != OTC_GROUP], key="group")
     expiry = c2.selectbox("Trade time", list(EXPIRY), key="expiry_b")
     if st.button("🔍 Find best pairs", type="primary", key="scan"):
         tf, h = EXPIRY[expiry]
