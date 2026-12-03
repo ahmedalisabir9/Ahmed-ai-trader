@@ -24,20 +24,9 @@ MARKETS = {
               "EUR/CAD": "EURCAD=X", "EUR/CHF": "EURCHF=X", "GBP/AUD": "GBPAUD=X", "GBP/CAD": "GBPCAD=X",
               "GBP/CHF": "GBPCHF=X", "AUD/CAD": "AUDCAD=X", "CAD/JPY": "CADJPY=X", "CHF/JPY": "CHFJPY=X",
               "NZD/JPY": "NZDJPY=X"},
-    "Crypto": {"Bitcoin": "BTC-USD", "Ethereum": "ETH-USD", "Solana": "SOL-USD", "XRP": "XRP-USD",
-               "Litecoin": "LTC-USD", "Dogecoin": "DOGE-USD", "Cardano": "ADA-USD", "BNB": "BNB-USD"},
-    "Stocks": {"Apple": "AAPL", "Tesla": "TSLA", "Microsoft": "MSFT", "Amazon": "AMZN", "NVIDIA": "NVDA",
-               "Google": "GOOGL", "Meta": "META"},
-    "Commodities": {"Gold": "GC=F", "Silver": "SI=F", "Crude Oil": "CL=F"},
 }
-# Quotex OTC prices are made by the broker and are NOT publicly available. These entries use the REAL market
-# price of the same pair as a rough PROXY and are always labelled as such in the app.
-OTC_GROUP = "Quotex OTC (proxy)"
-_OTC_SOURCE = {**MARKETS["Forex"], "USD/PKR": "PKR=X", "USD/INR": "INR=X", "USD/BDT": "BDT=X", "USD/BRL": "BRL=X",
-               "USD/MXN": "MXN=X", "USD/TRY": "TRY=X", "USD/ZAR": "ZAR=X"}
-MARKETS[OTC_GROUP] = {f"{name} OTC": sym for name, sym in _OTC_SOURCE.items()}
+PAIRS = {name: ("Forex", sym) for name, sym in MARKETS["Forex"].items()}
 TRADE_TIMES = ["1 min", "2 min", "3 min", "5 min"]   # shortest real option is 1 min (no free data below that)
-PAIRS = {name: (group, sym) for group, d in MARKETS.items() for name, sym in d.items()}
 
 # trade time -> (candle size used, number of candles the trade lasts)
 EXPIRY = {"1 min": ("1m", 1), "2 min": ("1m", 2), "3 min": ("1m", 3), "5 min": ("5m", 1),
@@ -46,8 +35,8 @@ EXPIRY = {"1 min": ("1m", 1), "2 min": ("1m", 2), "3 min": ("1m", 3), "5 min": (
 RISK_WARNING = ("Educational analysis only. Signals are rule-based indicator readings, not predictions "
                 "and not guarantees. The score is NOT a probability of winning. Short-term and binary-style "
                 "trading carries a high risk of losing your entire stake.")
-QUOTEX_NOTE = ("Quotex (especially OTC) prices are broker-generated and can differ from the public market "
-               "data shown here. Always compare before acting.")
+QUOTEX_NOTE = ("Quotex live-market prices can differ slightly from the public data shown here, and Quotex OTC "
+               "(weekend) markets are not covered. Always compare before acting.")
 
 
 @dataclass
@@ -700,77 +689,77 @@ def send_message(token: str, chat_id: str, text: str, timeout: int = 10):
     return True, "Sent."
 
 # ======== components/styles.py ========
-# Clean dark styling and HTML snippets (readable on any phone theme).
-GREEN, RED, AMBER, BLUE = "#22e04a", "#ff4d5e", "#f5a524", "#4da3ff"
+# Premium dark styling (readable on any phone theme) and HTML snippets.
+GREEN, RED, AMBER, BLUE = "#2ee59d", "#ff5d73", "#e8c468", "#6fa8ff"
 
 CSS = """
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
 #MainMenu, footer {visibility:hidden;}
 [data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {display:none !important;}
-.stApp {background: radial-gradient(1000px 520px at 50% -10%, #0d3b1c 0%, #020805 65%) fixed;}
+.stApp {background: radial-gradient(900px 480px at 50% -12%, #1d2b3d 0%, #0b0e14 62%) fixed;}
 [data-testid="stHeader"] {background:transparent;}
-.block-container {max-width:720px; padding:1.1rem 1rem 3rem 1rem;}
-html, body, [class*="css"] {font-family:-apple-system,'Inter','Segoe UI',system-ui,sans-serif;}
+.block-container {max-width:700px; padding:1.2rem 1rem 3rem 1rem;}
+html, body, [class*="css"] {font-family:'Inter',-apple-system,'Segoe UI',system-ui,sans-serif;}
 .stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
 [data-testid="stWidgetLabel"] p, [data-testid="stMarkdownContainer"] p, [data-testid="stExpander"] summary p,
-[data-testid="stRadio"] p, [data-testid="stToggle"] p, [data-testid="stMetricValue"], [data-testid="stMetricLabel"] p {color:#e6edf7 !important;}
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {color:#8fb39a !important;}
+[data-testid="stRadio"] p, [data-testid="stToggle"] p, [data-testid="stMetricValue"], [data-testid="stMetricLabel"] p {color:#eef2f7 !important;}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {color:#8d99ab !important;}
 
 /* inputs */
-[data-baseweb="select"] > div {background:#04140a !important; border:1px solid #14703a !important; border-radius:12px !important;}
-[data-baseweb="select"] div, [data-baseweb="select"] span, [data-baseweb="select"] input {color:#e6edf7 !important; -webkit-text-fill-color:#e6edf7 !important;}
-[data-baseweb="select"] svg {fill:#8fb39a !important;}
-[data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"] {background:#04140a !important;}
-[data-baseweb="popover"] li, [data-baseweb="popover"] li * {color:#e6edf7 !important; background:transparent;}
-[data-baseweb="popover"] li:hover {background:#0f3a1f !important;}
-input, textarea {color:#e6edf7 !important; -webkit-text-fill-color:#e6edf7 !important;}
-[data-testid="stNumberInput"] > div > div, [data-testid="stTextInput"] > div > div {background:#04140a !important; border-radius:12px !important;}
+[data-baseweb="select"] > div {background:#141a24 !important; border:1px solid #2a3547 !important; border-radius:14px !important;}
+[data-baseweb="select"] div, [data-baseweb="select"] span, [data-baseweb="select"] input {color:#eef2f7 !important; -webkit-text-fill-color:#eef2f7 !important;}
+[data-baseweb="select"] svg {fill:#8d99ab !important;}
+[data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"] {background:#141a24 !important;}
+[data-baseweb="popover"] li, [data-baseweb="popover"] li * {color:#eef2f7 !important; background:transparent;}
+[data-baseweb="popover"] li:hover {background:#223048 !important;}
+input, textarea {color:#eef2f7 !important; -webkit-text-fill-color:#eef2f7 !important;}
+[data-testid="stNumberInput"] > div > div, [data-testid="stTextInput"] > div > div {background:#141a24 !important; border-radius:14px !important;}
 
 /* buttons */
-.stButton > button, .stDownloadButton > button {width:100%; border-radius:14px; font-weight:700; padding:.7rem 1rem; background:#04140a; border:1px solid #14703a;}
-.stButton > button p, .stDownloadButton > button p {color:#e6edf7 !important;}
-.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"] {background:linear-gradient(135deg,#22e04a,#14b838); border:0; font-size:1.1rem; padding:.85rem 1rem;}
-.stButton > button[kind="primary"] p, .stButton > button[data-testid="stBaseButton-primary"] p {color:#02120a !important;}
+.stButton > button, .stDownloadButton > button {width:100%; border-radius:16px; font-weight:700; padding:.7rem 1rem; background:#141a24; border:1px solid #2a3547;}
+.stButton > button p, .stDownloadButton > button p {color:#eef2f7 !important;}
+.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"] {background:linear-gradient(135deg,#f3d27a,#d4a238); border:0; font-size:1.1rem; padding:.9rem 1rem; box-shadow:0 8px 24px #d4a23833;}
+.stButton > button[kind="primary"] p, .stButton > button[data-testid="stBaseButton-primary"] p {color:#1a1405 !important; font-weight:800; letter-spacing:.03em;}
 
-/* top menu = pills */
+/* pills (menu, pair, trade time) */
 div[role="radiogroup"] {gap:.4rem; flex-wrap:wrap;}
-div[role="radiogroup"] label {background:#04140a; border:1px solid #14703a; padding:.4rem 1rem; border-radius:14px;}
+div[role="radiogroup"] label {background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); padding:.38rem .85rem; border-radius:12px;}
 div[role="radiogroup"] label > div:first-child {display:none;}
-div[role="radiogroup"] label:has(input:checked) {background:#22e04a; border-color:#22e04a; box-shadow:0 0 14px #22e04a88;}
-div[role="radiogroup"] label:has(input:checked) p {color:#02120a !important; font-weight:800;}
+div[role="radiogroup"] label:has(input:checked) {background:#e8c468; border-color:#e8c468; box-shadow:0 4px 16px #e8c46844;}
+div[role="radiogroup"] label:has(input:checked) p {color:#1a1405 !important; font-weight:800;}
 
-/* cards */
-[data-testid="stExpander"] {border:1px solid #0f5a2a !important; border-radius:14px; background:#03100a;}
-.brand {font-size:1.7rem; font-weight:900; letter-spacing:.06em; color:#e6edf7; text-align:center; text-shadow:0 0 18px #22e04a88;}
-.brand span {color:#22e04a;}
-.sub {color:#8fb39a; font-size:.82rem; margin-bottom:.6rem; text-align:center;}
-.banner {border:1px solid #22e04a88; border-radius:16px; text-align:center; padding:.6rem; margin:.3rem 0 .8rem; color:#22e04a; font-weight:800; letter-spacing:.12em; font-size:.8rem; box-shadow:0 0 18px #22e04a22 inset;}
+[data-testid="stExpander"] {border:1px solid rgba(255,255,255,.09) !important; border-radius:16px; background:rgba(255,255,255,.03);}
+.brand {font-size:1.7rem; font-weight:800; letter-spacing:.14em; text-align:center; background:linear-gradient(90deg,#f3d27a,#ffffff 50%,#f3d27a); -webkit-background-clip:text; background-clip:text; color:transparent;}
+.sub {color:#8d99ab; font-size:.8rem; margin:.1rem 0 .5rem; text-align:center; letter-spacing:.06em;}
+.lbl {color:#8d99ab; font-size:.7rem; font-weight:700; letter-spacing:.16em; margin:.9rem 0 .35rem;}
 .h2 {font-size:1.25rem; font-weight:800; margin:.4rem 0 .1rem 0;}
-.muted {color:#8fb39a; font-size:.85rem; margin-bottom:.7rem;}
-.hint {text-align:center; color:#8fb39a; padding:1.3rem 0; font-size:.95rem;}
-.note {text-align:center; color:#f5a524; font-size:.85rem; margin:.5rem 0;}
-.chip {display:inline-block; padding:.18rem .6rem; border-radius:999px; font-size:.74rem; font-weight:600; margin:.5rem .35rem 0 0; border:1px solid;}
-.chip.ok {color:#22e04a; border-color:#22e04a55; background:#22e04a12;}
-.chip.stale {color:#f5a524; border-color:#f5a52455; background:#f5a52412;}
-.chip.bad {color:#ff4d5e; border-color:#ff4d5e55; background:#ff4d5e12;}
-.chip.info {color:#4da3ff; border-color:#4da3ff55; background:#4da3ff12;}
-.trade {border-radius:22px; padding:1.4rem 1.2rem 1.1rem; background:linear-gradient(160deg,#05180c 0%,#03100a 100%); border:1px solid #0f5a2a; text-align:center; margin:.6rem 0;}
-.trade.buy {border-color:#22e04a99; box-shadow:0 10px 36px #22e04a25;}
-.trade.sell {border-color:#ff4d5e99; box-shadow:0 10px 36px #ff4d5e25;}
-.trade.wait {border-color:#f5a52466;}
-.trade .pair {color:#8fb39a; font-size:.9rem; letter-spacing:.04em;}
-.trade .big {font-size:3.3rem; text-shadow:0 0 22px currentColor; font-weight:800; line-height:1.1; margin:.25rem 0;}
-.trade .sub2 {font-size:1.05rem; font-weight:600; margin-bottom:.9rem; color:#e6edf7;}
-.trade .meter {height:8px; border-radius:6px; background:#0f2a18; overflow:hidden; margin:.2rem 0 .3rem 0;}
-.trade .meter div {height:100%;}
-.trade .mlabel {font-size:.76rem; color:#8fb39a; margin-bottom:.9rem;}
+.muted {color:#8d99ab; font-size:.85rem; margin-bottom:.7rem;}
+.hint {text-align:center; color:#8d99ab; padding:1.2rem 0; font-size:.95rem;}
+.note {text-align:center; color:#e8c468; font-size:.85rem; margin:.5rem 0;}
+.center {text-align:center;}
+.chip {display:inline-block; padding:.18rem .65rem; border-radius:999px; font-size:.74rem; font-weight:600; margin:.4rem .35rem 0 0; border:1px solid;}
+.chip.ok {color:#2ee59d; border-color:#2ee59d55; background:#2ee59d12;}
+.chip.stale {color:#e8c468; border-color:#e8c46855; background:#e8c46812;}
+.chip.bad {color:#ff5d73; border-color:#ff5d7355; background:#ff5d7312;}
+.chip.info {color:#9db7e6; border-color:#9db7e644; background:#9db7e610;}
+.trade {border-radius:26px; padding:1.5rem 1.2rem 1.1rem; background:linear-gradient(160deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.02) 100%); border:1px solid rgba(255,255,255,.1); text-align:center; margin:.8rem 0; backdrop-filter:blur(8px);}
+.trade.buy {border-color:#2ee59d88; box-shadow:0 14px 44px #2ee59d22;}
+.trade.sell {border-color:#ff5d7388; box-shadow:0 14px 44px #ff5d7322;}
+.trade.wait {border-color:#e8c46855;}
+.trade .pair {color:#eef2f7; font-size:1.2rem; font-weight:700; letter-spacing:.04em;}
+.trade .big {font-size:3.3rem; font-weight:800; line-height:1.1; margin:.3rem 0; text-shadow:0 0 26px currentColor;}
+.trade .sub2 {font-size:1.02rem; font-weight:600; margin-bottom:.9rem; color:#eef2f7;}
+.trade .lean {font-size:.92rem; font-weight:700; margin:-.4rem 0 .9rem;}
+.trade .meter {height:8px; border-radius:6px; background:rgba(255,255,255,.08); overflow:hidden; margin:.2rem 0 .3rem 0;}
+.trade .meter div {height:100%; border-radius:6px;}
+.trade .mlabel {font-size:.76rem; color:#8d99ab; margin-bottom:.9rem;}
 .trade .grid {display:flex; gap:.6rem;}
-.trade .grid > div {flex:1; background:#02100a; border-radius:12px; padding:.55rem .3rem;}
-.trade .grid span {display:block; font-size:.7rem; color:#8fb39a;}
-.trade .grid b {font-size:.92rem; color:#e6edf7;}
-.trade .lean {font-size:.95rem; font-weight:700; margin:-.4rem 0 .8rem;}
-.trade .why {margin-top:.8rem; font-size:.82rem; color:#b6d3c0;}
-@media (max-width:480px) {.trade .big {font-size:2.7rem;}}
+.trade .grid > div {flex:1; background:rgba(0,0,0,.28); border-radius:14px; padding:.55rem .3rem;}
+.trade .grid span {display:block; font-size:.68rem; color:#8d99ab;}
+.trade .grid b {font-size:.92rem; color:#eef2f7;}
+.trade .why {margin-top:.9rem; font-size:.82rem; color:#b4bfce;}
+@media (max-width:480px) {.trade .big {font-size:2.7rem;} .brand {font-size:1.35rem;}}
 </style>
 """
 
@@ -805,28 +794,28 @@ def trade_card(sig, pair, expiry, price_text, age_text, time_text="", lean="") -
 # Browser-side countdown to the next candle (uses the phone clock, UTC candle boundaries).
 def countdown_html(tf_minutes: int) -> str:
     return """<style>body{margin:0;background:transparent;font-family:-apple-system,'Segoe UI',system-ui,sans-serif;color:#e6edf7}
-.b{border:1px solid #1d2f52;border-radius:16px;background:#0b1426;padding:.7rem .9rem;text-align:center}
-.l{font-size:.75rem;color:#8aa0c0}.t{font-size:1.9rem;font-weight:800;letter-spacing:.04em}.s{font-size:.72rem;color:#8aa0c0}</style>
+.b{border:1px solid #2a3547;border-radius:16px;background:#10151d;padding:.7rem .9rem;text-align:center}
+.l{font-size:.75rem;color:#8d99ab}.t{font-size:1.9rem;font-weight:800;letter-spacing:.04em}.s{font-size:.72rem;color:#8d99ab}</style>
 <div class="b"><div class="l" id="l">Next candle in</div><div class="t" id="t">--</div>
 <div class="s">Tap <b>Get signal</b> about 5 seconds after a new candle starts</div></div>
 <script>const P=""" + str(tf_minutes * 60) + """;
 function f(n){n=Math.max(0,Math.floor(n));return n>=60?Math.floor(n/60)+":"+String(n%60).padStart(2,"0"):n+" s"}
 function tick(){const now=Date.now()/1000,since=now%P,left=P-since,t=document.getElementById("t"),l=document.getElementById("l");
-if(since<8){l.textContent="New candle started "+Math.floor(since)+" s ago";t.textContent="Tap Get signal";t.style.color="#00c076"}
+if(since<8){l.textContent="New candle started "+Math.floor(since)+" s ago";t.textContent="Tap Get signal";t.style.color="#2ee59d"}
 else{l.textContent="Next candle in";t.textContent=f(left);t.style.color=left<=10?"#f5a524":"#e6edf7"}}
 tick();setInterval(tick,250);</script>"""
 
 
 def trade_timer_html(end_epoch: float, label: str) -> str:
     return """<style>body{margin:0;background:transparent;font-family:-apple-system,'Segoe UI',system-ui,sans-serif;color:#e6edf7}
-.b{border:2px solid #22e04a;border-radius:18px;background:#03100a;padding:.8rem;text-align:center;box-shadow:0 0 22px #22e04a33}
-.l{font-size:.8rem;color:#8fb39a}.t{font-size:2.6rem;font-weight:900;letter-spacing:.05em}</style>
+.b{border:2px solid #e8c468;border-radius:18px;background:#10151d;padding:.8rem;text-align:center;box-shadow:0 0 22px #e8c46833}
+.l{font-size:.8rem;color:#8d99ab}.t{font-size:2.6rem;font-weight:900;letter-spacing:.05em}</style>
 <div class="b"><div class="l" id="l">""" + label + """</div><div class="t" id="t">--</div></div>
 <script>const E=""" + str(int(end_epoch * 1000)) + """;
 function f(n){n=Math.max(0,Math.ceil(n));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")}
 function tick(){const left=(E-Date.now())/1000,t=document.getElementById("t"),l=document.getElementById("l");
-if(left>0){t.textContent=f(left);t.style.color=left<=10?"#f5a524":"#22e04a"}
-else{l.textContent="Trade time is over";t.textContent="Check result on Quotex";t.style.fontSize="1.3rem";t.style.color="#8fb39a"}}
+if(left>0){t.textContent=f(left);t.style.color=left<=10?"#f5a524":"#e8c468"}
+else{l.textContent="Trade time is over";t.textContent="Check result on Quotex";t.style.fontSize="1.3rem";t.style.color="#8d99ab"}}
 tick();setInterval(tick,250);</script>"""
 
 # ======== components/charts.py ========
@@ -836,7 +825,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 
-BG = "#0b1426"
+BG = "#0b0e14"
 
 
 def price_chart(ind: pd.DataFrame, title: str, bars: int, skip_weekends: bool = False) -> go.Figure:
@@ -890,7 +879,7 @@ def simple_chart(ind: pd.DataFrame, title: str, bars: int = 60, skip_weekends: b
     return fig
 
 # ======== app.py ========
-# AHMED AI TRADER - simple signal screen. Educational analysis only; never places trades.
+# AHMED AI TRADER - forex signal screen. Educational analysis only; never places trades.
 import logging
 import os
 import time
@@ -908,16 +897,17 @@ st.set_page_config(page_title=BRAND, page_icon="📈", layout="centered", initia
 st.markdown(CSS, unsafe_allow_html=True)
 
 # keep the choices when moving between pages
-for _k in ("pair", "expiry", "auto", "want", "page", "group", "expiry_b", "trade_end"):
+for _k in ("pair", "expiry", "auto", "strict", "want", "page", "expiry_b", "trade_end"):
     if _k in st.session_state:
         st.session_state[_k] = st.session_state[_k]
 if "settings" not in st.session_state:
     st.session_state.settings = Settings()
 S: Settings = st.session_state.settings
+PKT = timezone(timedelta(hours=5))   # Pakistan time (no daylight saving)
 
 
 def fmt_price(p: float) -> str:
-    return f"{p:,.5f}" if abs(p) < 10 else f"{p:,.2f}"
+    return f"{p:,.5f}" if abs(p) < 10 else f"{p:,.3f}"
 
 
 @st.cache_data(ttl=15, show_spinner=False)
@@ -925,26 +915,12 @@ def cached_fetch(symbol: str, tf: str, drop_last: bool) -> FetchResult:
     return YahooProvider().fetch(symbol, tf, drop_last)
 
 
-def get_dataset(sel: dict, tf: str):
-    """Candles for a pair (live) or for an uploaded CSV."""
-    if sel["market"] == "CSV Upload":
-        if sel["upload"] is None:
-            return None
-        try:
-            sel["upload"].seek(0)
-            raw = pd.read_csv(sel["upload"])
-        except Exception as exc:
-            return FetchResult(None, "CSV upload", "unavailable", f"Could not read the CSV ({type(exc).__name__}).")
-        df, errors, warns = validate_ohlc(raw)
-        if errors:
-            return FetchResult(None, "CSV upload", "unavailable", " ".join(errors))
-        return FetchResult(df, "CSV upload", "csv", "Uploaded historical file - not live data.", warnings=warns)
-    return cached_fetch(sel["symbol"], tf, S.drop_last_candle)
-
-
-def pair_sel(pair: str) -> dict:
-    group, symbol = PAIRS[pair]
-    return dict(market=group, asset=pair, symbol=symbol, upload=None)
+def show_html(html: str, height: int) -> None:
+    """Small embedded HTML box (uses st.iframe on new Streamlit, the old API on older versions)."""
+    if hasattr(st, "iframe"):
+        st.iframe(html, height=height)
+    else:
+        st_components.html(html, height=height)
 
 
 def telegram_creds():
@@ -959,53 +935,60 @@ def telegram_creds():
     return (token, chat) if token and chat else None
 
 
-def show_html(html: str, height: int) -> None:
-    """Small embedded HTML box (uses st.iframe on new Streamlit, the old API on older versions)."""
-    if hasattr(st, "iframe"):
-        st.iframe(html, height=height)
-    else:
-        st_components.html(html, height=height)
-
-
-PKT = timezone(timedelta(hours=5))   # Pakistan time (no daylight saving)
+def forex_open() -> bool:
+    """Approximate weekly forex hours: closed Friday ~22:00 UTC to Sunday ~22:00 UTC."""
+    n = datetime.now(timezone.utc)
+    return not (n.weekday() == 5 or (n.weekday() == 4 and n.hour >= 22) or (n.weekday() == 6 and n.hour < 22))
 
 
 def header():
-    st.markdown('<div class="brand">AHMED <span>AI</span> TRADER</div>'
-                '<div class="sub">Quotex signal helper &middot; no trades are placed</div>'
-                '<div class="banner">REAL MARKET DATA &middot; HONEST PAST CHECK &middot; NO GUARANTEES</div>',
-                unsafe_allow_html=True)
+    status = chip("● Forex market open", "ok") if forex_open() else chip("● Forex market closed - opens Monday ~3 AM PKT", "stale")
+    st.markdown('<div class="brand">AHMED AI TRADER</div><div class="sub">FOREX SIGNALS &middot; NO TRADES ARE PLACED</div>'
+                f'<div class="center">{status}</div>', unsafe_allow_html=True)
 
 
 # ------------------------------------------------------------------ TRADE
 def show_signal(pair: str, expiry: str):
-    group, symbol = PAIRS[pair]
+    symbol = PAIRS[pair][1]
     tf, h = EXPIRY[expiry]
     s = replace(S, horizon_bars=h)
-    with st.spinner(f"Analyzing market...  EMA · RSI · MACD · {pair}"):
+    tfm = TF_MINUTES[tf]
+    with st.spinner(f"Analyzing {pair}...  EMA · RSI · MACD"):
         res = cached_fetch(symbol, tf, S.drop_last_candle)
     if res.df is None or len(res.df) < 50:
         st.error(f"No data for {pair} right now. {res.message} Try another pair, or tap Get signal again.")
-        show_html(countdown_html(TF_MINUTES[tf]), 96)
+        show_html(countdown_html(tfm), 96)
         return
     ind = add_indicators(res.df, s)
     sig = evaluate_row(ind.iloc[-1], s, ind.index[-1])
-    tfm = TF_MINUTES[tf]
     age = (datetime.now(timezone.utc) - (ind.index[-1] + timedelta(minutes=tfm))).total_seconds()
     too_old = age > max(2 * tfm, 3) * 60
     if too_old:
         sig.signal, sig.score = "WAIT", 0
-        sig.reasons.insert(0, f"Market data is {int(age // 60)} min old - the market may be closed or the feed delayed.")
-        if group in ("Forex", OTC_GROUP):
-            sig.reasons.append("Forex is closed on weekends. Quotex OTC stays open but has no public price feed, so no signal. Crypto trades 24/7.")
-    elif res.status == "ok":
+        sig.reasons.insert(0, f"Market data is {int(age // 60)} min old - the market is probably closed.")
+
+    # past check for this exact pair + trade time (simulated on public data)
+    try:
+        bt = run_backtest(res.df, s).stats
+    except ValueError:
+        bt = None
+    n_past = (bt["wins"] + bt["losses"]) if bt else 0
+    be = bt["breakeven_win_rate"] if bt else 54.0
+    past_ok = bool(bt and n_past >= 20 and bt["win_rate"] >= be + 3)
+    if st.session_state.get("strict", True) and sig.signal != "WAIT" and not past_ok:
+        found = sig.signal
+        sig.signal = "WAIT"
+        sig.reasons = [f"{found} setup found, but {pair} has not beaten the {be:.0f}% needed in past data (or has too few signals). Strict mode keeps you out."]
+    if not too_old and res.status == "ok":
         resolve_pending(res.df, symbol, tf)
         log_signal(pair, symbol, tf, sig, s)
+
     age_text = f"{int(max(age, 0))} s ago" if age < 120 else f"{int(age // 60)} min ago"
-    sig_time = (ind.index[-1] + timedelta(minutes=tfm)).astimezone(PKT).strftime("%H:%M:%S")
     last = ind.iloc[-1]
     lean = "UP" if last["ema_fast"] > last["ema_slow"] else "DOWN" if last["ema_fast"] < last["ema_slow"] else ""
+    sig_time = (ind.index[-1] + timedelta(minutes=tfm)).astimezone(PKT).strftime("%H:%M:%S")
     st.markdown(trade_card(sig, pair, expiry, fmt_price(sig.entry_price), age_text, sig_time, lean), unsafe_allow_html=True)
+
     secs = tfm * h * 60
     end = st.session_state.get("trade_end", 0)
     if sig.signal != "WAIT" and st.button(f"▶ Start {expiry} trade timer", key="start_timer"):
@@ -1014,43 +997,27 @@ def show_signal(pair: str, expiry: str):
         show_html(trade_timer_html(end, "Trade ends in"), 120)
     else:
         show_html(countdown_html(tfm), 96)
-    if group == OTC_GROUP:
-        st.warning("OTC proxy: this uses the REAL market price of the pair as an estimate. Quotex OTC prices are made by "
-                   "Quotex and can differ a lot (especially at night and on weekends). Treat this signal as weak.")
     if not too_old and age > tfm * 60:
         st.markdown('<div class="note">A newer candle has closed - tap Get signal for a fresh one.</div>', unsafe_allow_html=True)
 
-    # honest past check for this exact pair + trade time
-    try:
-        bt = run_backtest(res.df, s).stats
-    except ValueError:
-        bt = None
-    if bt and bt["wins"] + bt["losses"] >= 20:
-        wr, be = bt["win_rate"], bt["breakeven_win_rate"]
-        n = bt["wins"] + bt["losses"]
+    if bt and n_past >= 20:
+        wr = bt["win_rate"]
         if wr >= be + 3:
-            st.success(f"Past check: {wr:.0f}% wins on the last {n} signals for {pair} ({expiry}). Needs {be:.0f}% to break even.")
+            st.success(f"Past check: {wr:.0f}% wins on the last {n_past} signals for {pair} ({expiry}). Needs {be:.0f}% to break even.")
         else:
-            st.warning(f"Past check: only {wr:.0f}% wins on the last {n} signals for {pair} ({expiry}). "
-                       f"Needs {be:.0f}% to break even - higher risk.")
+            st.warning(f"Past check: only {wr:.0f}% wins on the last {n_past} signals for {pair} ({expiry}). Needs {be:.0f}% to break even.")
     else:
         st.info("Not enough past signals on this pair to check how it performed.")
     st.caption(f"Past results are simulated on public data. {QUOTEX_NOTE}")
 
-    kind = {"ok": "ok", "stale": "stale", "csv": "info", "unavailable": "bad"}[res.status]
-    label = {"ok": "Live data", "stale": "Old data", "csv": "CSV", "unavailable": "No data"}[res.status]
-    st.markdown(chip(f"● {label}", kind) + chip(f"Last candle {ind.index[-1]:%H:%M} UTC", "info") +
-                chip(f"{tf} candles", "info"), unsafe_allow_html=True)
-
     with st.expander("📊 Chart"):
-        st.plotly_chart(simple_chart(ind, f"{pair} - {tf}", 60, skip_weekends=group == "Forex"),
-                        config={"displayModeBar": False})
+        st.plotly_chart(simple_chart(ind, f"{pair} - {tf}", 60, skip_weekends=True), config={"displayModeBar": False})
     with st.expander("Why this signal?"):
         if sig.confirmations:
             st.dataframe(pd.DataFrame(sig.confirmations), hide_index=True)
         for r in sig.reasons:
             st.write("• " + r)
-        st.caption("Strength shows how many indicators agree. It is not a probability of winning.")
+        st.caption(f"Data: {res.source}. Last candle {ind.index[-1]:%H:%M} UTC. Strength shows how many indicators agree - it is not a probability of winning.")
     creds = telegram_creds()
     if creds and sig.signal != "WAIT" and st.button("Send to Telegram", key="tg_send"):
         ok, msg = send_message(creds[0], creds[1], format_signal_message(pair, tf, sig, expiry, RISK_WARNING))
@@ -1058,19 +1025,20 @@ def show_signal(pair: str, expiry: str):
 
 
 def page_trade():
-    st.markdown('<div class="muted" style="margin:0">SELECT PAIR</div>', unsafe_allow_html=True)
-    pair = st.selectbox("Pair", list(PAIRS), key="pair", label_visibility="collapsed")
-    st.markdown('<div class="muted" style="margin:.4rem 0 0">SELECT TRADE TIME</div>', unsafe_allow_html=True)
+    st.markdown('<div class="lbl">PAIR</div>', unsafe_allow_html=True)
+    pair = st.radio("Pair", list(PAIRS), horizontal=True, key="pair", label_visibility="collapsed")
+    st.markdown('<div class="lbl">TRADE TIME</div>', unsafe_allow_html=True)
     expiry = st.radio("Trade time", TRADE_TIMES, horizontal=True, key="expiry", label_visibility="collapsed")
-    auto = st.toggle("Auto-update every 10 seconds", key="auto")
-    if st.button("⚡ Get signal", type="primary", key="go"):
+    with st.expander("Options"):
+        st.toggle("Strict mode (recommended): only signals backed by this pair's past results", value=True, key="strict")
+        st.toggle("Auto-update every 10 seconds", key="auto")
+    if st.button("Get signal", type="primary", key="go"):
         st.cache_data.clear()
         st.session_state["want"] = True
     if not st.session_state.get("want"):
-        st.markdown('<div class="hint">1. Choose a pair &nbsp; 2. Choose trade time &nbsp; 3. Tap <b>Get signal</b></div>',
-                    unsafe_allow_html=True)
+        st.markdown('<div class="hint">Choose a pair and trade time, then tap <b>Get signal</b></div>', unsafe_allow_html=True)
         return
-    view = st.fragment(run_every=10)(show_signal) if auto else show_signal
+    view = st.fragment(run_every=10)(show_signal) if st.session_state.get("auto") else show_signal
     view(pair, expiry)
 
 
@@ -1082,14 +1050,13 @@ def apply_best(pair, expiry, setup):
 
 
 def page_best():
-    st.markdown('<div class="h2">Best pairs</div><div class="muted">Scans a group and shows which pairs held up on data '
+    st.markdown('<div class="h2">Best pairs</div><div class="muted">Checks every forex pair and shows which ones held up on data '
                 'the optimizer never saw. Most pairs will show "No edge" - that is a useful answer.</div>', unsafe_allow_html=True)
-    c1, c2 = st.columns(2)
-    group = c1.selectbox("Group", [g for g in MARKETS if g != OTC_GROUP], key="group")
-    expiry = c2.selectbox("Trade time", TRADE_TIMES, key="expiry_b")
-    if st.button("🔍 Find best pairs", type="primary", key="scan"):
+    st.markdown('<div class="lbl">TRADE TIME</div>', unsafe_allow_html=True)
+    expiry = st.radio("Trade time", TRADE_TIMES, horizontal=True, key="expiry_b", label_visibility="collapsed")
+    if st.button("Find best pairs", type="primary", key="scan"):
         tf, h = EXPIRY[expiry]
-        rows, items = [], list(MARKETS[group].items())
+        rows, items = [], list(MARKETS["Forex"].items())
         prog = st.progress(0.0)
         for i, (pair, sym) in enumerate(items):
             prog.progress((i + 1) / len(items), text=pair)
@@ -1110,26 +1077,27 @@ def page_best():
             sv = replace(S, horizon_bars=h, **setup)
             ind = add_indicators(res.df, sv)
             now = evaluate_row(ind.iloc[-1], sv, ind.index[-1])
-            rows.append({"pair": pair, "verdict": "Passed" if b.passed else "No edge", "test_win": float(b.test_win) if pd.notna(b.test_win) else None,
+            rows.append({"pair": pair, "verdict": "Passed" if b.passed else "No edge",
+                         "test_win": float(b.test_win) if pd.notna(b.test_win) else None,
                          "test_n": int(b.test_trades), "now": now.signal, "setup": setup})
         prog.empty()
         st.session_state["best"] = {"expiry": expiry, "rows": rows}
     best = st.session_state.get("best")
     if not best:
         return
-    rows = best["rows"]
     rank = {"Passed": 0, "No edge": 1}
-    rows = sorted(rows, key=lambda r: (rank.get(r["verdict"], 2), -(r.get("test_win") or 0)))
-    st.dataframe(pd.DataFrame([{"Pair": r["pair"], "Result": ("✅ " if r["verdict"] == "Passed" else "❌ " if r["verdict"] == "No edge" else "") + r["verdict"],
+    rows = sorted(best["rows"], key=lambda r: (rank.get(r["verdict"], 2), -(r.get("test_win") or 0)))
+    st.dataframe(pd.DataFrame([{"Pair": r["pair"],
+                                "Result": ("✅ " if r["verdict"] == "Passed" else "❌ " if r["verdict"] == "No edge" else "") + r["verdict"],
                                 "Past win %": round(r["test_win"], 1) if r.get("test_win") is not None else None,
                                 "Signals tested": r.get("test_n"), "Signal now": r.get("now")} for r in rows]), hide_index=True)
     st.caption(f"Trade time {best['expiry']}. Past win % comes from the 30% of candles the optimizer never saw. "
                "Public data, not Quotex prices. Passed = encouraging, not proof - confirm on a demo account first.")
     passed = [r for r in rows if r["verdict"] == "Passed"]
     if not passed:
-        st.warning("No pair passed for this trade time. Best action: no trade. Try another group or trade time.")
+        st.warning("No pair passed for this trade time. Best action: no trade. Try another trade time.")
         return
-    pick = st.selectbox("Open a passed pair in Trade", [r["pair"] for r in passed], key="pick_pair")
+    pick = st.radio("Open a passed pair", [r["pair"] for r in passed], horizontal=True, key="pick_pair")
     r = next(x for x in passed if x["pair"] == pick)
     st.button("Open in Trade", type="primary", key="open_trade", on_click=apply_best, args=(pick, best["expiry"], r["setup"]))
 
@@ -1166,55 +1134,6 @@ def page_history():
             st.rerun()
 
 
-# ------------------------------------------------------------------ BACKTEST
-def page_backtest():
-    st.markdown('<div class="h2">Backtest</div><div class="muted">SIMULATED results on past data. Not real trading results.</div>',
-                unsafe_allow_html=True)
-    with st.expander("Use my own CSV file instead"):
-        upload = st.file_uploader("CSV with time, open, high, low, close", type=["csv"])
-    if upload is not None:
-        sel = dict(market="CSV Upload", asset="My file", symbol="CSV:file", upload=upload)
-        tfs = [st.selectbox("Candle size of this file", TIMEFRAMES, index=0)]
-    else:
-        pair = st.selectbox("Pair", list(PAIRS), key="bt_pair")
-        sel = pair_sel(pair)
-        tfs = st.multiselect("Candle sizes to test", TIMEFRAMES, default=["1m"])
-    st.caption(f"Uses your Settings: {S.horizon_bars} candle(s) per trade, payout {S.payout_pct:g}%, cost {S.cost_pct:g}%.")
-    if st.button("Run backtest", type="primary", key="runbt"):
-        results = {}
-        for t in tfs:
-            res = get_dataset(sel, t)
-            if res is None or res.df is None:
-                st.error(f"{t}: {res.message if res else 'no file'}")
-                continue
-            try:
-                results[t] = run_backtest(res.df, S)
-            except ValueError as exc:
-                st.error(f"{t}: {exc}")
-        st.session_state["bt"] = (sel["asset"], results)
-    bt = st.session_state.get("bt")
-    if not bt or not bt[1]:
-        return
-    asset, results = bt
-    rows = []
-    for t, r in results.items():
-        x = r.stats
-        rows.append({"Candles": t, "Signals": x["signals"], "Wins": x["wins"], "Losses": x["losses"],
-                     "Win %": round(x["win_rate"], 1) if x["win_rate"] is not None else None,
-                     "Needs %": round(x["breakeven_win_rate"], 1),
-                     "Profit factor": round(x["profit_factor"], 2) if x["profit_factor"] is not None else None,
-                     "Net (stakes)": round(x["net_pnl"], 2), "Max drawdown": round(x["max_drawdown"], 2)})
-    st.markdown(f"**{asset}** (simulated)")
-    st.dataframe(pd.DataFrame(rows), hide_index=True)
-    t = st.selectbox("Details for", list(results), key="bt_detail")
-    r = results[t]
-    if len(r.equity):
-        st.plotly_chart(equity_chart(r.equity, f"Simulated profit/loss - {t}"), config={"displayModeBar": False})
-        st.download_button("⬇ Download trades (CSV)", r.trades.to_csv(index=False).encode(), file_name=f"backtest_{t}.csv", mime="text/csv")
-    else:
-        st.info("No signals in this period.")
-
-
 # ------------------------------------------------------------------ SETTINGS
 def page_settings():
     st.markdown('<div class="h2">Settings</div><div class="muted">Advanced. The defaults are fine to start.</div>', unsafe_allow_html=True)
@@ -1230,18 +1149,16 @@ def page_settings():
         a, b, c = st.columns(3)
         min_adx = a.number_input("Min trend strength (ADX)", 0.0, 60.0, float(S.min_adx), 1.0)
         min_score = b.number_input("Min strength score", 0, 100, S.min_score)
-        horizon = c.number_input("Backtest candles/trade", 1, 50, S.horizon_bars)
+        sr = c.number_input("Support/resistance candles", 5, 200, S.sr_lookback)
         a, b, c = st.columns(3)
-        sr = a.number_input("Support/resistance candles", 5, 200, S.sr_lookback)
-        rsi_x = b.number_input("RSI exhaustion level", 50, 100, S.rsi_extreme)
-        adx_p = c.number_input("ADX period", 2, 100, S.adx_period)
-        a, b = st.columns(2)
-        payout = a.number_input("Payout %", 50.0, 100.0, float(S.payout_pct), 1.0)
-        cost = b.number_input("Cost (% of price)", 0.0, 1.0, float(S.cost_pct), 0.001, format="%.4f")
+        rsi_x = a.number_input("RSI exhaustion level", 50, 100, S.rsi_extreme)
+        adx_p = b.number_input("ADX period", 2, 100, S.adx_period)
+        payout = c.number_input("Payout %", 50.0, 100.0, float(S.payout_pct), 1.0)
+        cost = st.number_input("Cost (% of price)", 0.0, 1.0, float(S.cost_pct), 0.001, format="%.4f")
         drop = st.checkbox("Ignore the still-forming last candle (recommended)", S.drop_last_candle)
         if st.form_submit_button("Save settings", type="primary"):
             new = Settings(int(ema_fast), int(ema_slow), int(rsi_period), int(rsi_x), int(macd_fast), int(macd_slow),
-                           int(macd_signal), int(adx_p), float(min_adx), int(sr), int(min_score), int(horizon),
+                           int(macd_signal), int(adx_p), float(min_adx), int(sr), int(min_score), S.horizon_bars,
                            float(payout), float(cost), S.chart_bars, bool(drop))
             errs = new.validate()
             if errs:
@@ -1266,11 +1183,10 @@ def page_settings():
 
 # ------------------------------------------------------------------ MAIN
 header()
-page = st.radio("Menu", ["Trade", "Best Pairs", "History", "Backtest", "Settings"], horizontal=True,
+page = st.radio("Menu", ["Trade", "Best Pairs", "History", "Settings"], horizontal=True,
                 label_visibility="collapsed", key="page")
 try:
-    {"Trade": page_trade, "Best Pairs": page_best, "History": page_history,
-     "Backtest": page_backtest, "Settings": page_settings}[page]()
+    {"Trade": page_trade, "Best Pairs": page_best, "History": page_history, "Settings": page_settings}[page]()
 except Exception:
     log.exception("Unhandled error on page %s", page)
     st.error("Something went wrong. Please tap Get signal again, or change the pair.")
