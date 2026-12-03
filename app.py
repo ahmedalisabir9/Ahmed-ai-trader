@@ -36,6 +36,7 @@ OTC_GROUP = "Quotex OTC (proxy)"
 _OTC_SOURCE = {**MARKETS["Forex"], "USD/PKR": "PKR=X", "USD/INR": "INR=X", "USD/BDT": "BDT=X", "USD/BRL": "BRL=X",
                "USD/MXN": "MXN=X", "USD/TRY": "TRY=X", "USD/ZAR": "ZAR=X"}
 MARKETS[OTC_GROUP] = {f"{name} OTC": sym for name, sym in _OTC_SOURCE.items()}
+TRADE_TIMES = ["1 min", "2 min", "3 min", "5 min"]   # shortest real option is 1 min (no free data below that)
 PAIRS = {name: (group, sym) for group, d in MARKETS.items() for name, sym in d.items()}
 
 # trade time -> (candle size used, number of candles the trade lasts)
@@ -700,72 +701,75 @@ def send_message(token: str, chat_id: str, text: str, timeout: int = 10):
 
 # ======== components/styles.py ========
 # Clean dark styling and HTML snippets (readable on any phone theme).
-GREEN, RED, AMBER, BLUE = "#00c076", "#ff4d5e", "#f5a524", "#4da3ff"
+GREEN, RED, AMBER, BLUE = "#22e04a", "#ff4d5e", "#f5a524", "#4da3ff"
 
 CSS = """
 <style>
 #MainMenu, footer {visibility:hidden;}
 [data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {display:none !important;}
-.stApp {background: radial-gradient(1100px 520px at 50% -8%, #14295a 0%, #070d1a 62%) fixed;}
+.stApp {background: radial-gradient(1000px 520px at 50% -10%, #0d3b1c 0%, #020805 65%) fixed;}
 [data-testid="stHeader"] {background:transparent;}
 .block-container {max-width:720px; padding:1.1rem 1rem 3rem 1rem;}
 html, body, [class*="css"] {font-family:-apple-system,'Inter','Segoe UI',system-ui,sans-serif;}
 .stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4,
 [data-testid="stWidgetLabel"] p, [data-testid="stMarkdownContainer"] p, [data-testid="stExpander"] summary p,
 [data-testid="stRadio"] p, [data-testid="stToggle"] p, [data-testid="stMetricValue"], [data-testid="stMetricLabel"] p {color:#e6edf7 !important;}
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {color:#8aa0c0 !important;}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {color:#8fb39a !important;}
 
 /* inputs */
-[data-baseweb="select"] > div {background:#101b30 !important; border:1px solid #22345a !important; border-radius:12px !important;}
+[data-baseweb="select"] > div {background:#04140a !important; border:1px solid #14703a !important; border-radius:12px !important;}
 [data-baseweb="select"] div, [data-baseweb="select"] span, [data-baseweb="select"] input {color:#e6edf7 !important; -webkit-text-fill-color:#e6edf7 !important;}
-[data-baseweb="select"] svg {fill:#8aa0c0 !important;}
-[data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"] {background:#101b30 !important;}
+[data-baseweb="select"] svg {fill:#8fb39a !important;}
+[data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"] {background:#04140a !important;}
 [data-baseweb="popover"] li, [data-baseweb="popover"] li * {color:#e6edf7 !important; background:transparent;}
-[data-baseweb="popover"] li:hover {background:#1b2d52 !important;}
+[data-baseweb="popover"] li:hover {background:#0f3a1f !important;}
 input, textarea {color:#e6edf7 !important; -webkit-text-fill-color:#e6edf7 !important;}
-[data-testid="stNumberInput"] > div > div, [data-testid="stTextInput"] > div > div {background:#101b30 !important; border-radius:12px !important;}
+[data-testid="stNumberInput"] > div > div, [data-testid="stTextInput"] > div > div {background:#04140a !important; border-radius:12px !important;}
 
 /* buttons */
-.stButton > button, .stDownloadButton > button {width:100%; border-radius:14px; font-weight:700; padding:.7rem 1rem; background:#101b30; border:1px solid #22345a;}
+.stButton > button, .stDownloadButton > button {width:100%; border-radius:14px; font-weight:700; padding:.7rem 1rem; background:#04140a; border:1px solid #14703a;}
 .stButton > button p, .stDownloadButton > button p {color:#e6edf7 !important;}
-.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"] {background:linear-gradient(135deg,#00c076,#00a566); border:0; font-size:1.1rem; padding:.85rem 1rem;}
-.stButton > button[kind="primary"] p, .stButton > button[data-testid="stBaseButton-primary"] p {color:#03140d !important;}
+.stButton > button[kind="primary"], .stButton > button[data-testid="stBaseButton-primary"] {background:linear-gradient(135deg,#22e04a,#14b838); border:0; font-size:1.1rem; padding:.85rem 1rem;}
+.stButton > button[kind="primary"] p, .stButton > button[data-testid="stBaseButton-primary"] p {color:#02120a !important;}
 
 /* top menu = pills */
 div[role="radiogroup"] {gap:.4rem; flex-wrap:wrap;}
-div[role="radiogroup"] label {background:#101b30; border:1px solid #22345a; padding:.3rem .85rem; border-radius:999px;}
+div[role="radiogroup"] label {background:#04140a; border:1px solid #14703a; padding:.4rem 1rem; border-radius:14px;}
 div[role="radiogroup"] label > div:first-child {display:none;}
-div[role="radiogroup"] label:has(input:checked) {background:#00c07622; border-color:#00c076;}
+div[role="radiogroup"] label:has(input:checked) {background:#22e04a; border-color:#22e04a; box-shadow:0 0 14px #22e04a88;}
+div[role="radiogroup"] label:has(input:checked) p {color:#02120a !important; font-weight:800;}
 
 /* cards */
-[data-testid="stExpander"] {border:1px solid #1d2f52 !important; border-radius:14px; background:#0b1426;}
-.brand {font-size:1.45rem; font-weight:800; letter-spacing:.05em; color:#e6edf7;}
-.brand span {color:#00c076;}
-.sub {color:#8aa0c0; font-size:.82rem; margin-bottom:.6rem;}
+[data-testid="stExpander"] {border:1px solid #0f5a2a !important; border-radius:14px; background:#03100a;}
+.brand {font-size:1.7rem; font-weight:900; letter-spacing:.06em; color:#e6edf7; text-align:center; text-shadow:0 0 18px #22e04a88;}
+.brand span {color:#22e04a;}
+.sub {color:#8fb39a; font-size:.82rem; margin-bottom:.6rem; text-align:center;}
+.banner {border:1px solid #22e04a88; border-radius:16px; text-align:center; padding:.6rem; margin:.3rem 0 .8rem; color:#22e04a; font-weight:800; letter-spacing:.12em; font-size:.8rem; box-shadow:0 0 18px #22e04a22 inset;}
 .h2 {font-size:1.25rem; font-weight:800; margin:.4rem 0 .1rem 0;}
-.muted {color:#8aa0c0; font-size:.85rem; margin-bottom:.7rem;}
-.hint {text-align:center; color:#8aa0c0; padding:1.3rem 0; font-size:.95rem;}
+.muted {color:#8fb39a; font-size:.85rem; margin-bottom:.7rem;}
+.hint {text-align:center; color:#8fb39a; padding:1.3rem 0; font-size:.95rem;}
 .note {text-align:center; color:#f5a524; font-size:.85rem; margin:.5rem 0;}
 .chip {display:inline-block; padding:.18rem .6rem; border-radius:999px; font-size:.74rem; font-weight:600; margin:.5rem .35rem 0 0; border:1px solid;}
-.chip.ok {color:#00c076; border-color:#00c07655; background:#00c07612;}
+.chip.ok {color:#22e04a; border-color:#22e04a55; background:#22e04a12;}
 .chip.stale {color:#f5a524; border-color:#f5a52455; background:#f5a52412;}
 .chip.bad {color:#ff4d5e; border-color:#ff4d5e55; background:#ff4d5e12;}
 .chip.info {color:#4da3ff; border-color:#4da3ff55; background:#4da3ff12;}
-.trade {border-radius:22px; padding:1.4rem 1.2rem 1.1rem; background:linear-gradient(160deg,#101c36 0%,#0b1426 100%); border:1px solid #1d2f52; text-align:center; margin:.6rem 0;}
-.trade.buy {border-color:#00c07699; box-shadow:0 10px 36px #00c07625;}
+.trade {border-radius:22px; padding:1.4rem 1.2rem 1.1rem; background:linear-gradient(160deg,#05180c 0%,#03100a 100%); border:1px solid #0f5a2a; text-align:center; margin:.6rem 0;}
+.trade.buy {border-color:#22e04a99; box-shadow:0 10px 36px #22e04a25;}
 .trade.sell {border-color:#ff4d5e99; box-shadow:0 10px 36px #ff4d5e25;}
 .trade.wait {border-color:#f5a52466;}
-.trade .pair {color:#8aa0c0; font-size:.9rem; letter-spacing:.04em;}
-.trade .big {font-size:3.3rem; font-weight:800; line-height:1.1; margin:.25rem 0;}
+.trade .pair {color:#8fb39a; font-size:.9rem; letter-spacing:.04em;}
+.trade .big {font-size:3.3rem; text-shadow:0 0 22px currentColor; font-weight:800; line-height:1.1; margin:.25rem 0;}
 .trade .sub2 {font-size:1.05rem; font-weight:600; margin-bottom:.9rem; color:#e6edf7;}
-.trade .meter {height:8px; border-radius:6px; background:#16233d; overflow:hidden; margin:.2rem 0 .3rem 0;}
+.trade .meter {height:8px; border-radius:6px; background:#0f2a18; overflow:hidden; margin:.2rem 0 .3rem 0;}
 .trade .meter div {height:100%;}
-.trade .mlabel {font-size:.76rem; color:#8aa0c0; margin-bottom:.9rem;}
+.trade .mlabel {font-size:.76rem; color:#8fb39a; margin-bottom:.9rem;}
 .trade .grid {display:flex; gap:.6rem;}
-.trade .grid > div {flex:1; background:#0a1222; border-radius:12px; padding:.55rem .3rem;}
-.trade .grid span {display:block; font-size:.7rem; color:#8aa0c0;}
+.trade .grid > div {flex:1; background:#02100a; border-radius:12px; padding:.55rem .3rem;}
+.trade .grid span {display:block; font-size:.7rem; color:#8fb39a;}
 .trade .grid b {font-size:.92rem; color:#e6edf7;}
-.trade .why {margin-top:.8rem; font-size:.82rem; color:#a9b8d0;}
+.trade .lean {font-size:.95rem; font-weight:700; margin:-.4rem 0 .8rem;}
+.trade .why {margin-top:.8rem; font-size:.82rem; color:#b6d3c0;}
 @media (max-width:480px) {.trade .big {font-size:2.7rem;}}
 </style>
 """
@@ -775,16 +779,20 @@ def chip(text: str, kind: str) -> str:
     return f'<span class="chip {kind}">{text}</span>'
 
 
-def trade_card(sig, pair, expiry, price_text, age_text, time_text="") -> str:
+def trade_card(sig, pair, expiry, price_text, age_text, time_text="", lean="") -> str:
     kind = sig.signal
     color = {"BUY": GREEN, "SELL": RED}.get(kind, AMBER)
     cls = {"BUY": "buy", "SELL": "sell"}.get(kind, "wait")
     big = {"BUY": "&#9650; BUY", "SELL": "&#9660; SELL"}.get(kind, "&#9679; WAIT")
     sub = {"BUY": f"Trade UP for {expiry}", "SELL": f"Trade DOWN for {expiry}"}.get(kind, "No trade right now")
     why = " ".join(sig.reasons[:2])
+    lean_html = ""
+    if kind == "WAIT" and lean:
+        arrow = "&#9650; UP" if lean == "UP" else "&#9660; DOWN"
+        lean_html = f'<div class="lean" style="color:{GREEN if lean == "UP" else RED}">Market is leaning {arrow} (weak - not a trade)</div>'
     return (
         f'<div class="trade {cls}"><div class="pair">{pair} &middot; {expiry}</div>'
-        f'<div class="big" style="color:{color}">{big}</div><div class="sub2">{sub}</div>'
+        f'<div class="big" style="color:{color}">{big}</div><div class="sub2">{sub}</div>{lean_html}'
         f'<div class="meter"><div style="width:{sig.score}%;background:{color}"></div></div>'
         f'<div class="mlabel">Signal strength {sig.score}/100 &middot; not a chance of winning</div>'
         f'<div class="grid"><div><span>Entry price</span><b>{price_text}</b></div>'
@@ -806,6 +814,19 @@ function f(n){n=Math.max(0,Math.floor(n));return n>=60?Math.floor(n/60)+":"+Stri
 function tick(){const now=Date.now()/1000,since=now%P,left=P-since,t=document.getElementById("t"),l=document.getElementById("l");
 if(since<8){l.textContent="New candle started "+Math.floor(since)+" s ago";t.textContent="Tap Get signal";t.style.color="#00c076"}
 else{l.textContent="Next candle in";t.textContent=f(left);t.style.color=left<=10?"#f5a524":"#e6edf7"}}
+tick();setInterval(tick,250);</script>"""
+
+
+def trade_timer_html(end_epoch: float, label: str) -> str:
+    return """<style>body{margin:0;background:transparent;font-family:-apple-system,'Segoe UI',system-ui,sans-serif;color:#e6edf7}
+.b{border:2px solid #22e04a;border-radius:18px;background:#03100a;padding:.8rem;text-align:center;box-shadow:0 0 22px #22e04a33}
+.l{font-size:.8rem;color:#8fb39a}.t{font-size:2.6rem;font-weight:900;letter-spacing:.05em}</style>
+<div class="b"><div class="l" id="l">""" + label + """</div><div class="t" id="t">--</div></div>
+<script>const E=""" + str(int(end_epoch * 1000)) + """;
+function f(n){n=Math.max(0,Math.ceil(n));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")}
+function tick(){const left=(E-Date.now())/1000,t=document.getElementById("t"),l=document.getElementById("l");
+if(left>0){t.textContent=f(left);t.style.color=left<=10?"#f5a524":"#22e04a"}
+else{l.textContent="Trade time is over";t.textContent="Check result on Quotex";t.style.fontSize="1.3rem";t.style.color="#8fb39a"}}
 tick();setInterval(tick,250);</script>"""
 
 # ======== components/charts.py ========
@@ -872,6 +893,7 @@ def simple_chart(ind: pd.DataFrame, title: str, bars: int = 60, skip_weekends: b
 # AHMED AI TRADER - simple signal screen. Educational analysis only; never places trades.
 import logging
 import os
+import time
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
@@ -886,7 +908,7 @@ st.set_page_config(page_title=BRAND, page_icon="📈", layout="centered", initia
 st.markdown(CSS, unsafe_allow_html=True)
 
 # keep the choices when moving between pages
-for _k in ("pair", "expiry", "auto", "want", "page", "group", "expiry_b"):
+for _k in ("pair", "expiry", "auto", "want", "page", "group", "expiry_b", "trade_end"):
     if _k in st.session_state:
         st.session_state[_k] = st.session_state[_k]
 if "settings" not in st.session_state:
@@ -949,8 +971,9 @@ PKT = timezone(timedelta(hours=5))   # Pakistan time (no daylight saving)
 
 
 def header():
-    st.markdown(f'<div class="brand">📈 AHMED <span>AI</span> TRADER</div>'
-                f'<div class="sub">Signal helper &middot; no trades are placed &middot; not financial advice</div>',
+    st.markdown('<div class="brand">AHMED <span>AI</span> TRADER</div>'
+                '<div class="sub">Quotex signal helper &middot; no trades are placed</div>'
+                '<div class="banner">REAL MARKET DATA &middot; HONEST PAST CHECK &middot; NO GUARANTEES</div>',
                 unsafe_allow_html=True)
 
 
@@ -959,7 +982,8 @@ def show_signal(pair: str, expiry: str):
     group, symbol = PAIRS[pair]
     tf, h = EXPIRY[expiry]
     s = replace(S, horizon_bars=h)
-    res = cached_fetch(symbol, tf, S.drop_last_candle)
+    with st.spinner(f"Analyzing market...  EMA · RSI · MACD · {pair}"):
+        res = cached_fetch(symbol, tf, S.drop_last_candle)
     if res.df is None or len(res.df) < 50:
         st.error(f"No data for {pair} right now. {res.message} Try another pair, or tap Get signal again.")
         show_html(countdown_html(TF_MINUTES[tf]), 96)
@@ -979,8 +1003,17 @@ def show_signal(pair: str, expiry: str):
         log_signal(pair, symbol, tf, sig, s)
     age_text = f"{int(max(age, 0))} s ago" if age < 120 else f"{int(age // 60)} min ago"
     sig_time = (ind.index[-1] + timedelta(minutes=tfm)).astimezone(PKT).strftime("%H:%M:%S")
-    st.markdown(trade_card(sig, pair, expiry, fmt_price(sig.entry_price), age_text, sig_time), unsafe_allow_html=True)
-    show_html(countdown_html(tfm), 96)
+    last = ind.iloc[-1]
+    lean = "UP" if last["ema_fast"] > last["ema_slow"] else "DOWN" if last["ema_fast"] < last["ema_slow"] else ""
+    st.markdown(trade_card(sig, pair, expiry, fmt_price(sig.entry_price), age_text, sig_time, lean), unsafe_allow_html=True)
+    secs = tfm * h * 60
+    end = st.session_state.get("trade_end", 0)
+    if sig.signal != "WAIT" and st.button(f"▶ Start {expiry} trade timer", key="start_timer"):
+        end = st.session_state["trade_end"] = time.time() + secs
+    if end and time.time() < end + 30:
+        show_html(trade_timer_html(end, "Trade ends in"), 120)
+    else:
+        show_html(countdown_html(tfm), 96)
     if group == OTC_GROUP:
         st.warning("OTC proxy: this uses the REAL market price of the pair as an estimate. Quotex OTC prices are made by "
                    "Quotex and can differ a lot (especially at night and on weekends). Treat this signal as weak.")
@@ -1025,9 +1058,10 @@ def show_signal(pair: str, expiry: str):
 
 
 def page_trade():
-    c1, c2 = st.columns([3, 2])
-    pair = c1.selectbox("Pair (tap and type to search)", list(PAIRS), key="pair")
-    expiry = c2.selectbox("Trade time", list(EXPIRY), key="expiry")
+    st.markdown('<div class="muted" style="margin:0">SELECT PAIR</div>', unsafe_allow_html=True)
+    pair = st.selectbox("Pair", list(PAIRS), key="pair", label_visibility="collapsed")
+    st.markdown('<div class="muted" style="margin:.4rem 0 0">SELECT TRADE TIME</div>', unsafe_allow_html=True)
+    expiry = st.radio("Trade time", TRADE_TIMES, horizontal=True, key="expiry", label_visibility="collapsed")
     auto = st.toggle("Auto-update every 10 seconds", key="auto")
     if st.button("⚡ Get signal", type="primary", key="go"):
         st.cache_data.clear()
@@ -1052,7 +1086,7 @@ def page_best():
                 'the optimizer never saw. Most pairs will show "No edge" - that is a useful answer.</div>', unsafe_allow_html=True)
     c1, c2 = st.columns(2)
     group = c1.selectbox("Group", [g for g in MARKETS if g != OTC_GROUP], key="group")
-    expiry = c2.selectbox("Trade time", list(EXPIRY), key="expiry_b")
+    expiry = c2.selectbox("Trade time", TRADE_TIMES, key="expiry_b")
     if st.button("🔍 Find best pairs", type="primary", key="scan"):
         tf, h = EXPIRY[expiry]
         rows, items = [], list(MARKETS[group].items())
