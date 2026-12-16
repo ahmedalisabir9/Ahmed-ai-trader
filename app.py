@@ -1,7 +1,4 @@
-# AHMED AI TRADER - single-file version (generated). Educational analysis only; never places trades.
-
-# ======== config.py ========
-# Central configuration, default settings and logging for AHMED AI TRADER.
+# AHMED AI TRADER - simple version: ONE best trade at a time + history. Educational analysis only; never places trades.
 import logging
 from dataclasses import dataclass
 from logging.handlers import RotatingFileHandler
@@ -13,36 +10,26 @@ LOG_DIR = BASE_DIR / "logs"
 HISTORY_FILE = DATA_DIR / "signal_history.csv"
 
 BRAND = "AHMED AI TRADER"
-TIMEFRAMES = ["1m", "5m", "15m", "30m", "1h"]
 TF_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60}
 
-# Yahoo Finance symbols (free, public, may be delayed). Add your own here.
-MARKETS = {
-    "Forex": {"EUR/USD": "EURUSD=X", "GBP/USD": "GBPUSD=X", "USD/JPY": "JPY=X", "AUD/USD": "AUDUSD=X",
-              "USD/CAD": "CAD=X", "USD/CHF": "CHF=X", "NZD/USD": "NZDUSD=X", "EUR/GBP": "EURGBP=X",
-              "EUR/JPY": "EURJPY=X", "GBP/JPY": "GBPJPY=X", "AUD/JPY": "AUDJPY=X", "EUR/AUD": "EURAUD=X",
-              "EUR/CAD": "EURCAD=X", "EUR/CHF": "EURCHF=X", "GBP/AUD": "GBPAUD=X", "GBP/CAD": "GBPCAD=X",
-              "GBP/CHF": "GBPCHF=X", "AUD/CAD": "AUDCAD=X", "CAD/JPY": "CADJPY=X", "CHF/JPY": "CHFJPY=X",
-              "NZD/JPY": "NZDJPY=X"},
-}
-PAIRS = {name: ("Forex", sym) for name, sym in MARKETS["Forex"].items()}
-# Quotex OTC prices are made by Quotex and are NOT public. These use the REAL market price of the same pair as a rough
-# PROXY and are always labelled that way in the app. They are never saved to the signal history.
-_OTC_SOURCE = {**MARKETS["Forex"], "USD/PKR": "PKR=X", "USD/INR": "INR=X", "USD/BDT": "BDT=X", "USD/BRL": "BRL=X",
-               "USD/MXN": "MXN=X", "USD/TRY": "TRY=X", "USD/ZAR": "ZAR=X"}
-OTC_PAIRS = {f"{name} OTC": ("OTC", sym) for name, sym in _OTC_SOURCE.items()}
-ALL_PAIRS = {**PAIRS, **OTC_PAIRS}
-TRADE_TIMES = ["1 min", "2 min", "3 min", "5 min"]   # shortest real option is 1 min (no free data below that)
-
+# Yahoo Finance symbols (free, public, may be delayed).
+FOREX = {"EUR/USD": "EURUSD=X", "GBP/USD": "GBPUSD=X", "USD/JPY": "JPY=X", "AUD/USD": "AUDUSD=X",
+         "USD/CAD": "CAD=X", "USD/CHF": "CHF=X", "NZD/USD": "NZDUSD=X", "EUR/GBP": "EURGBP=X",
+         "EUR/JPY": "EURJPY=X", "GBP/JPY": "GBPJPY=X", "AUD/JPY": "AUDJPY=X", "EUR/AUD": "EURAUD=X",
+         "EUR/CAD": "EURCAD=X", "EUR/CHF": "EURCHF=X", "GBP/AUD": "GBPAUD=X", "GBP/CAD": "GBPCAD=X",
+         "GBP/CHF": "GBPCHF=X", "AUD/CAD": "AUDCAD=X", "CAD/JPY": "CADJPY=X", "CHF/JPY": "CHFJPY=X",
+         "NZD/JPY": "NZDJPY=X"}
+TRADE_TIMES = ["1 min", "2 min", "3 min", "5 min"]
 # trade time -> (candle size used, number of candles the trade lasts)
-EXPIRY = {"1 min": ("1m", 1), "2 min": ("1m", 2), "3 min": ("1m", 3), "5 min": ("5m", 1),
-          "15 min": ("15m", 1), "30 min": ("30m", 1), "1 hour": ("1h", 1)}
+EXPIRY = {"1 min": ("1m", 1), "2 min": ("1m", 2), "3 min": ("1m", 3), "5 min": ("5m", 1)}
+# higher timeframe used to confirm the bigger trend (trade only WITH it)
+HTF = {"1m": "5m", "5m": "15m"}
 
 RISK_WARNING = ("Educational analysis only. Signals are rule-based indicator readings, not predictions "
                 "and not guarantees. The score is NOT a probability of winning. Short-term and binary-style "
                 "trading carries a high risk of losing your entire stake.")
-QUOTEX_NOTE = ("Quotex live-market prices can differ slightly from the public data shown here, and Quotex OTC "
-               "(weekend) markets are not covered. Always compare before acting.")
+QUOTEX_NOTE = ("Quotex live-market prices can differ slightly from the public data shown here. "
+               "Always compare before acting.")
 
 
 @dataclass
@@ -50,47 +37,19 @@ class Settings:
     ema_fast: int = 9
     ema_slow: int = 21
     rsi_period: int = 14
-    rsi_extreme: int = 80        # BUY blocked above this RSI, SELL blocked below 100 - this
+    rsi_extreme: int = 80
     macd_fast: int = 12
     macd_slow: int = 26
     macd_signal: int = 9
     adx_period: int = 14
-    min_adx: float = 20.0        # trend-strength threshold
-    sr_lookback: int = 30        # candles used for support / resistance
-    min_score: int = 40          # minimum alignment score for BUY / SELL
-    horizon_bars: int = 3        # analysis horizon in candles
-    payout_pct: float = 85.0     # binary-style payout used in backtests / stats
-    cost_pct: float = 0.005      # spread/slippage as % of price
+    min_adx: float = 22.0        # only trade when a real trend exists
+    sr_lookback: int = 30
+    min_score: int = 55          # stricter than before (was 40): more checks must agree
+    horizon_bars: int = 3
+    payout_pct: float = 85.0
+    cost_pct: float = 0.005
     chart_bars: int = 150
-    drop_last_candle: bool = True  # ignore the still-forming candle
-
-    def validate(self) -> list:
-        e = []
-        if not 2 <= self.ema_fast < self.ema_slow <= 200:
-            e.append("EMA fast must be smaller than EMA slow (range 2-200).")
-        if not 2 <= self.rsi_period <= 100:
-            e.append("RSI period must be 2-100.")
-        if not 50 <= self.rsi_extreme <= 100:
-            e.append("RSI extreme must be 50-100.")
-        if not (2 <= self.macd_fast < self.macd_slow <= 100 and 2 <= self.macd_signal <= 50):
-            e.append("MACD: fast < slow (2-100) and signal 2-50.")
-        if not 2 <= self.adx_period <= 100:
-            e.append("ADX period must be 2-100.")
-        if not 0 <= self.min_adx <= 60:
-            e.append("Minimum ADX must be 0-60.")
-        if not 5 <= self.sr_lookback <= 200:
-            e.append("Support/resistance lookback must be 5-200.")
-        if not 0 <= self.min_score <= 100:
-            e.append("Minimum score must be 0-100.")
-        if not 1 <= self.horizon_bars <= 50:
-            e.append("Horizon must be 1-50 candles.")
-        if not 50 <= self.payout_pct <= 100:
-            e.append("Payout must be 50-100 %.")
-        if not 0 <= self.cost_pct <= 1:
-            e.append("Cost must be 0-1 % of price.")
-        if not 50 <= self.chart_bars <= 1000:
-            e.append("Chart candles must be 50-1000.")
-        return e
+    drop_last_candle: bool = True
 
 
 def setup_logging() -> None:
@@ -109,6 +68,7 @@ def setup_logging() -> None:
         h.setFormatter(fmt)
         h._ait = True
         root.addHandler(h)
+
 
 # ======== indicators/technical.py ========
 # Technical indicators. Every indicator is causal: the value at row i only uses rows <= i.
@@ -389,70 +349,6 @@ def run_backtest(df: pd.DataFrame, s, non_overlapping: bool = True) -> BacktestR
     equity = pd.Series(trades["pnl"].cumsum().to_numpy(), index=trades["exit_time"]) if len(trades) else pd.Series(dtype=float)
     return BacktestResult(trades, stats, equity)
 
-# ======== backtesting/optimizer.py ========
-# Optimizer with a train/test split.
-# 
-# Settings are ranked using ONLY the first part of the candles (train). The best one is then judged on
-# the last part (test) that was never used for choosing. Indicators are causal, so computing them on the
-# full series leaks nothing. PASSED = still clearly above the break-even win rate on the test part.
-# Passing is encouraging, NOT proof: confirm on a demo account first.
-import math
-from dataclasses import replace
-from itertools import product
-
-import pandas as pd
-
-
-GRID = {"ema": [(5, 13), (9, 21), (12, 26), (21, 50)], "min_adx": [15, 20, 25, 30],
-        "min_score": [35, 45, 55, 65], "horizon": [1, 2, 3, 5]}
-MIN_CANDLES = 600
-
-
-def wilson_lower(wins: int, n: int, z: float = 1.64) -> float:
-    """Conservative win-rate estimate (%) that punishes small samples."""
-    if n == 0:
-        return 0.0
-    p = wins / n
-    d = 1 + z * z / n
-    c = p + z * z / (2 * n)
-    m = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
-    return 100 * (c - m) / d
-
-
-def optimize(df: pd.DataFrame, base, train_frac=0.7, min_train_trades=40, min_test_trades=20,
-             top=5, margin=3.0, horizons=None):
-    """Returns (top_candidates_df, combos_tried). Row 0 (best on TRAIN only) gives the verdict."""
-    if len(df) < MIN_CANDLES:
-        raise ValueError(f"Need at least {MIN_CANDLES} candles, got {len(df)}.")
-    split = int(len(df) * train_frac)
-    breakeven = 100 / (1 + base.payout_pct / 100)
-    rows, tried = [], 0
-    for ef, es in GRID["ema"]:
-        s1 = replace(base, ema_fast=ef, ema_slow=es)
-        ind = add_indicators(df, s1)
-        for adx_v, sc in product(GRID["min_adx"], GRID["min_score"]):
-            s2 = replace(s1, min_adx=float(adx_v), min_score=sc)
-            sigs = generate_signals(ind, s2)
-            for h in (horizons or GRID["horizon"]):
-                tried += 1
-                s3 = replace(s2, horizon_bars=h)
-                _, tr = simulate_trades(df.iloc[:split], sigs.iloc[:split], s3)
-                n_tr = tr["wins"] + tr["losses"]
-                if n_tr < min_train_trades:
-                    continue
-                _, te = simulate_trades(df.iloc[split:], sigs.iloc[split:], s3)
-                n_te = te["wins"] + te["losses"]
-                passed = bool(n_te >= min_test_trades and te["win_rate"] is not None
-                              and te["win_rate"] >= breakeven + margin and te["net_pnl"] > 0)
-                rows.append({"ema_fast": ef, "ema_slow": es, "min_adx": adx_v, "min_score": sc, "horizon": h,
-                             "train_trades": n_tr, "train_win": tr["win_rate"],
-                             "train_wilson": wilson_lower(tr["wins"], n_tr),
-                             "test_trades": n_te, "test_win": te["win_rate"], "test_pnl": te["net_pnl"],
-                             "breakeven": breakeven, "passed": passed})
-    out = pd.DataFrame(rows)
-    if out.empty:
-        return out, tried
-    return out.sort_values("train_wilson", ascending=False).head(top).reset_index(drop=True), tried
 
 # ======== services/data_provider.py ========
 # Market-data providers + CSV validation.
@@ -524,194 +420,6 @@ class YahooProvider(DataProvider):
         return FetchResult(df, self.name, "ok", "Public data - may be delayed ~15 min and differs from Quotex prices.")
 
 
-def validate_ohlc(raw: pd.DataFrame):
-    """Validate an uploaded OHLC table. Returns (clean_df | None, errors, warnings)."""
-    errors, warns = [], []
-    df = raw.copy()
-    df.columns = [str(c).strip().lower() for c in df.columns]
-    tcol = next((c for c in TIME_ALIASES if c in df.columns), None)
-    if tcol is None:
-        errors.append("Missing time column (use one of: time, datetime, date, timestamp).")
-    missing = [c for c in OHLC if c not in df.columns]
-    if missing:
-        errors.append(f"Missing columns: {', '.join(missing)}.")
-    if errors:
-        return None, errors, warns
-    df["time"] = pd.to_datetime(df[tcol], utc=True, errors="coerce")
-    for c in OHLC:
-        df[c] = pd.to_numeric(df[c], errors="coerce")
-    n0 = len(df)
-    df = df.dropna(subset=["time"] + OHLC)
-    if n0 and (n0 - len(df)) / n0 > 0.05:
-        errors.append(f"{n0 - len(df)} of {n0} rows have unreadable time or price values.")
-    elif n0 != len(df):
-        warns.append(f"Dropped {n0 - len(df)} unreadable rows.")
-    bad = (df["high"] < df[["open", "close", "low"]].max(axis=1)) | (df["low"] > df[["open", "close", "high"]].min(axis=1))
-    bad |= (df[OHLC] <= 0).any(axis=1)
-    if len(df) and bad.mean() > 0.01:
-        errors.append(f"{int(bad.sum())} rows break OHLC rules (high must be the highest, low the lowest, prices > 0).")
-    elif bad.any():
-        warns.append(f"Dropped {int(bad.sum())} rows that break OHLC rules.")
-        df = df[~bad]
-    dups = df["time"].duplicated().sum()
-    if dups:
-        warns.append(f"Removed {int(dups)} duplicate timestamps.")
-    df = df.drop_duplicates("time", keep="last").sort_values("time")
-    if len(df) < 60:
-        errors.append(f"Only {len(df)} valid candles; at least 60 are needed (200+ recommended).")
-    if errors:
-        return None, errors, warns
-    keep = OHLC + (["volume"] if "volume" in df.columns else [])
-    df = df.set_index("time")[keep]
-    if len(df) > MAX_ROWS:
-        warns.append(f"File truncated to the latest {MAX_ROWS} candles.")
-        df = df.tail(MAX_ROWS)
-    return df, errors, warns
-
-# ======== services/news.py ========
-# Economic calendar from a public weekly JSON feed (Forex Factory calendar data).
-# 
-# Never invents events: if the feed cannot be read the result says so. How long news "lasts" is NOT in the
-# feed - WINDOWS is a common rule of thumb (minutes before / after the release), not an exact figure.
-import logging
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-
-import requests
-
-log = logging.getLogger("news")
-FEED = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
-WINDOWS = {"High": (15, 60), "Medium": (5, 30), "Low": (0, 0)}      # minutes before, after
-RANK = {"High": 3, "Medium": 2, "Low": 1}
-
-
-@dataclass
-class NewsResult:
-    events: list = field(default_factory=list)
-    status: str = "ok"                 # ok | unavailable
-    message: str = ""
-    fetched_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-
-
-def parse_events(raw) -> list:
-    out = []
-    for e in raw if isinstance(raw, list) else []:
-        try:
-            impact = str(e.get("impact", "")).strip().title()
-            if impact not in RANK:
-                continue                                           # skips holidays / unknown
-            t = datetime.fromisoformat(str(e["date"]))
-            if t.tzinfo is None:
-                t = t.replace(tzinfo=timezone.utc)
-            out.append({"time": t.astimezone(timezone.utc), "currency": str(e.get("country", "")).upper(),
-                        "title": str(e.get("title", "")).strip(), "impact": impact,
-                        "forecast": str(e.get("forecast", "") or ""), "previous": str(e.get("previous", "") or "")})
-        except (KeyError, ValueError, TypeError):
-            continue
-    return sorted(out, key=lambda x: x["time"])
-
-
-def fetch_news(timeout: int = 10) -> NewsResult:
-    try:
-        r = requests.get(FEED, timeout=timeout, headers={"User-Agent": "Mozilla/5.0 AHMED-AI-TRADER"})
-        if r.status_code != 200:
-            return NewsResult([], "unavailable", f"News feed answered with HTTP {r.status_code}.")
-        events = parse_events(r.json())
-    except (requests.RequestException, ValueError) as exc:
-        log.warning("News fetch failed: %s", type(exc).__name__)
-        return NewsResult([], "unavailable", "Could not read the news feed right now.")
-    if not events:
-        return NewsResult([], "unavailable", "The news feed had no events.")
-    return NewsResult(events, "ok", "Source: public Forex Factory calendar feed (this week).")
-
-
-def window(event):
-    before, after = WINDOWS[event["impact"]]
-    return event["time"] - timedelta(minutes=before), event["time"] + timedelta(minutes=after)
-
-
-def pair_currencies(pair: str) -> set:
-    return {c for c in pair.replace(" OTC", "").upper().split("/") if len(c) == 3}
-
-
-def news_state(events: list, pair: str, now: datetime, include_medium: bool = True):
-    """Returns {'event', 'phase': 'active'|'upcoming', 'start', 'end'} for the most relevant event, or None."""
-    cur = pair_currencies(pair)
-    keep = {"High", "Medium"} if include_medium else {"High"}
-    active, upcoming = [], []
-    for e in events:
-        if e["currency"] not in cur or e["impact"] not in keep:
-            continue
-        s, en = window(e)
-        if s <= now <= en:
-            active.append((RANK[e["impact"]], e, s, en))
-        elif 0 < (s - now).total_seconds() <= 3600:
-            upcoming.append((s, e, s, en))
-    if active:
-        _, e, s, en = max(active, key=lambda x: x[0])
-        return {"event": e, "phase": "active", "start": s, "end": en}
-    if upcoming:
-        _, e, s, en = min(upcoming, key=lambda x: x[0])
-        return {"event": e, "phase": "upcoming", "start": s, "end": en}
-    return None
-
-# ======== services/market_time.py ========
-# Forex session times (DST-aware) and the most active hours of a pair, from real candles.
-from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
-
-import pandas as pd
-
-PKT = timezone(timedelta(hours=5))
-# name: (time zone, local open hour, local close hour)
-SESSIONS = {"Sydney": ("Australia/Sydney", 7, 16), "Tokyo": ("Asia/Tokyo", 9, 18),
-            "London": ("Europe/London", 8, 17), "New York": ("America/New_York", 8, 17)}
-HOME = {"EUR": "London", "GBP": "London", "CHF": "London", "USD": "New York", "CAD": "New York",
-        "JPY": "Tokyo", "AUD": "Sydney", "NZD": "Sydney"}
-
-
-def session_windows(now_utc: datetime) -> dict:
-    """Current-or-next weekday window of each session as (open_utc, close_utc)."""
-    out = {}
-    for name, (tzn, ho, hc) in SESSIONS.items():
-        tz = ZoneInfo(tzn)
-        local_day = now_utc.astimezone(tz).date()
-        for d in range(-1, 5):
-            day = local_day + timedelta(days=d)
-            if day.weekday() >= 5:
-                continue
-            o = datetime(day.year, day.month, day.day, ho, tzinfo=tz).astimezone(timezone.utc)
-            c = datetime(day.year, day.month, day.day, hc, tzinfo=tz).astimezone(timezone.utc)
-            if c > now_utc:
-                out[name] = (o, c)
-                break
-    return out
-
-
-def overlap(a, b):
-    o, c = max(a[0], b[0]), min(a[1], b[1])
-    return (o, c) if o < c else None
-
-
-def hourly_activity(df: pd.DataFrame, min_rows: int = 300):
-    """Average candle size (% of price) for each hour of the day in Pakistan time. None if too little data."""
-    if df is None or len(df) < min_rows:
-        return None
-    rng = (df["high"] - df["low"]) / df["close"] * 100
-    hours = df.index.tz_convert(PKT).hour
-    return rng.groupby(hours).mean().reindex(range(24)).fillna(0.0)
-
-
-def merge_hours(hours) -> list:
-    """[18, 19, 20, 3] -> [(3, 4), (18, 21)] as (start_hour, end_hour) ranges."""
-    hs = sorted(set(hours))
-    out = []
-    for h in hs:
-        if out and h == out[-1][1] % 24 and out[-1][1] - out[-1][0] < 24:
-            out[-1] = (out[-1][0], out[-1][1] + 1)
-        else:
-            out.append((h, h + 1))
-    return out
 
 # ======== services/history.py ========
 # Signal history stored in a local CSV. Unresolved signals stay 'pending' - never win or loss.
@@ -802,35 +510,6 @@ def history_stats(df: pd.DataFrame) -> dict:
             "losses": losses, "draws": int((res["outcome"] == "DRAW").sum()),
             "win_rate": 100 * wins / (wins + losses) if wins + losses else None}
 
-# ======== services/notifier.py ========
-# Optional Telegram alerts. Credentials come from the user (secrets/env/session) - never from code.
-import logging
-import re
-
-import requests
-
-log = logging.getLogger("telegram")
-
-
-def format_signal_message(asset, tf, sig, horizon_text, risk) -> str:
-    return (f"AHMED AI TRADER\n{asset} | {tf}\nSignal: {sig.signal}\nEntry reference: {sig.entry_price:.5g}\n"
-            f"Horizon: {horizon_text}\nAlignment score: {sig.score}/100 (not a win probability)\n{risk}")
-
-
-def send_message(token: str, chat_id: str, text: str, timeout: int = 10):
-    if not re.fullmatch(r"\d{6,12}:[A-Za-z0-9_-]{30,}", token or ""):
-        return False, "Invalid bot token format."
-    if not re.fullmatch(r"-?\d+|@[A-Za-z0-9_]{5,}", str(chat_id or "")):
-        return False, "Invalid chat id."
-    try:
-        r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                          json={"chat_id": chat_id, "text": text[:3500]}, timeout=timeout)
-    except requests.RequestException as exc:
-        log.warning("Telegram request failed: %s", type(exc).__name__)   # never log the URL (contains token)
-        return False, "Network error while contacting Telegram."
-    if r.status_code != 200:
-        return False, f"Telegram rejected the message (HTTP {r.status_code})."
-    return True, "Sent."
 
 # ======== components/styles.py ========
 # Premium dark styling (readable on any phone theme) and HTML snippets.
@@ -1081,369 +760,192 @@ def simple_chart(ind: pd.DataFrame, title: str, bars: int = 60, skip_weekends: b
                       legend=dict(orientation="h", x=0.02, y=1.0, yanchor="bottom", font=dict(color="#c9d3e0")), showlegend=True)
     return fig
 
-# ======== app.py ========
-# AHMED AI TRADER - forex signal screen. Educational analysis only; never places trades.
-import html
-import logging
-import os
+
+# ======== app ========
+import math
 import time
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
-import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as st_components
-
 
 setup_logging()
 log = logging.getLogger("app")
 st.set_page_config(page_title=BRAND, page_icon="📈", layout="centered", initial_sidebar_state="collapsed")
 st.markdown(CSS, unsafe_allow_html=True)
 
-# keep the choices when moving between pages
-for _k in ("mode", "pair", "pair_otc", "expiry", "auto", "want", "page", "expiry_b", "trade_end", "bt_pair", "news_ccy", "news_low"):
-    if _k in st.session_state:
-        st.session_state[_k] = st.session_state[_k]
-if "settings" not in st.session_state:
-    st.session_state.settings = Settings()
-S: Settings = st.session_state.settings
-st.session_state.setdefault("auto", True)       # live updates are on by default
-PKT = timezone(timedelta(hours=5))   # Pakistan time (no daylight saving)
+S = Settings()
+PKT = timezone(timedelta(hours=5))   # Pakistan time
 
 
 def fmt_price(p: float) -> str:
     return f"{p:,.5f}" if abs(p) < 10 else f"{p:,.3f}"
 
 
-@st.cache_data(ttl=900, show_spinner=False)
-def _news_raw() -> dict:
-    r = fetch_news()
-    return {"events": r.events, "status": r.status, "message": r.message, "fetched_at": r.fetched_at}
-
-
-def cached_news():
-    return NewsResult(**_news_raw())
-
-
-@st.cache_data(ttl=5, show_spinner=False)
-def _fetch_raw(symbol: str, tf: str, drop_last: bool) -> dict:
-    # Only plain data (dict / DataFrame) goes through the cache: a class defined in this script cannot be
-    # un-pickled when Streamlit re-runs just a fragment (auto-update), which used to crash the live view.
-    r = YahooProvider().fetch(symbol, tf, drop_last)
-    return {"df": r.df, "source": r.source, "status": r.status, "message": r.message,
-            "fetched_at": r.fetched_at, "warnings": list(r.warnings)}
-
-
-def cached_fetch(symbol: str, tf: str, drop_last: bool) -> FetchResult:
-    return FetchResult(**_fetch_raw(symbol, tf, drop_last))
-
-
 def show_html(html: str, height: int) -> None:
-    """Small embedded HTML box (uses st.iframe on new Streamlit, the old API on older versions)."""
     if hasattr(st, "iframe"):
         st.iframe(html, height=height)
     else:
         st_components.html(html, height=height)
 
 
-def telegram_creds():
-    token, chat = st.session_state.get("tg_token"), st.session_state.get("tg_chat")
-    token = token or os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat = chat or os.environ.get("TELEGRAM_CHAT_ID")
-    try:
-        token = token or st.secrets.get("TELEGRAM_BOT_TOKEN")
-        chat = chat or st.secrets.get("TELEGRAM_CHAT_ID")
-    except Exception:
-        pass
-    return (token, chat) if token and chat else None
-
-
 def forex_open() -> bool:
-    """Approximate weekly forex hours: closed Friday ~22:00 UTC to Sunday ~22:00 UTC."""
     n = datetime.now(timezone.utc)
     return not (n.weekday() == 5 or (n.weekday() == 4 and n.hour >= 22) or (n.weekday() == 6 and n.hour < 22))
 
 
 def header():
     status = chip("● Forex market open", "ok") if forex_open() else chip("● Forex market closed - opens Monday ~3 AM PKT", "stale")
-    st.markdown('<div class="brand">AHMED AI TRADER</div><div class="sub">FOREX SIGNALS &middot; NO TRADES ARE PLACED</div>'
+    st.markdown('<div class="brand">AHMED AI TRADER</div><div class="sub">ONE BEST TRADE AT A TIME &middot; NO TRADES ARE PLACED</div>'
                 f'<div class="center">{status}</div>', unsafe_allow_html=True)
 
 
-# ------------------------------------------------------------------ TRADE
-def show_signal(pair: str, expiry: str, quiet: bool = False):
-    group, symbol = ALL_PAIRS[pair]
-    is_otc = group == "OTC"
-    tf, h = EXPIRY[expiry]
+# ------------------------------------------------------------------ SCANNER
+def wilson_lower(wins: int, n: int, z: float = 1.64) -> float:
+    """Conservative win-rate estimate (%) that punishes small samples."""
+    if n == 0:
+        return 0.0
+    p = wins / n
+    d = 1 + z * z / n
+    c = p + z * z / (2 * n)
+    m = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return 100 * (c - m) / d
+
+
+def htf_trend(df_h: pd.DataFrame, s, minutes: int, index) -> pd.Series:
+    """Higher-timeframe trend (+1 up / -1 down), known only AFTER that candle closed (no look-ahead)."""
+    tr = np.sign(ema(df_h["close"], s.ema_fast) - ema(df_h["close"], s.ema_slow))
+    tr.index = tr.index + pd.Timedelta(minutes=minutes)
+    tr = tr[~tr.index.duplicated(keep="last")].sort_index()
+    return tr.reindex(index, method="ffill")
+
+
+def analyse(pair: str, sym: str, tf: str, h: int):
+    """Full check of one pair: live signal + higher-timeframe filter + past win rate on the same rules."""
     s = replace(S, horizon_bars=h)
     tfm = TF_MINUTES[tf]
-    if quiet:
-        res = cached_fetch(symbol, tf, S.drop_last_candle)
-    else:
-        with st.spinner(f"Analyzing {pair}...  EMA · RSI · MACD"):
-            res = cached_fetch(symbol, tf, S.drop_last_candle)
-    if res.df is None or len(res.df) < 50:
-        st.error(f"No data for {pair} right now. {res.message} Try another pair, or tap Get signal again.")
+    htf = HTF[tf]
+    prov = YahooProvider()
+    r = prov.fetch(sym, tf, S.drop_last_candle)
+    if r.df is None or r.status != "ok" or len(r.df) < 300:
+        return None
+    rh = prov.fetch(sym, htf, S.drop_last_candle)
+    if rh.df is None or len(rh.df) < 60:
+        return None
+    ind = add_indicators(r.df, s)
+    sigs = generate_signals(ind, s)
+    _, st0 = simulate_trades(r.df, sigs, s)          # same rules, no bigger-trend filter (for comparison)
+    tr = htf_trend(rh.df, s, TF_MINUTES[htf], ind.index).to_numpy()
+    raw = sigs["signal"].to_numpy()
+    ok = ((raw == "BUY") & (tr > 0)) | ((raw == "SELL") & (tr < 0))
+    sigs["signal"] = np.where(ok, raw, "WAIT")
+    _, stt = simulate_trades(r.df, sigs, s)
+    n = stt["wins"] + stt["losses"]
+    win = stt["win_rate"]
+    be = stt["breakeven_win_rate"]
+    sig = evaluate_row(ind.iloc[-1], s, ind.index[-1])
+    if sigs["signal"].iloc[-1] == "WAIT":
+        sig.signal = "WAIT"
+    age = (datetime.now(timezone.utc) - (ind.index[-1] + timedelta(minutes=tfm))).total_seconds()
+    fresh = age <= max(2 * tfm, 3) * 60
+    passed = bool(n >= 20 and win is not None and win >= be + 3 and stt["net_pnl"] > 0)
+    return {"pair": pair, "symbol": sym, "sig": sig, "age": age, "fresh": fresh, "n": n, "win": win, "be": be,
+            "wilson": wilson_lower(stt["wins"], n), "passed": passed, "ind": ind.tail(80),
+            "n0": st0["wins"] + st0["losses"], "w0": st0["wins"], "win0": st0["win_rate"], "w": stt["wins"]}
+
+
+def _safe_analyse(*a):
+    try:
+        return analyse(*a)
+    except Exception:
+        log.exception("analyse failed for %s", a[0])
+        return None
+
+
+def scan(expiry: str) -> dict:
+    tf, h = EXPIRY[expiry]
+    items = list(FOREX.items())
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        results = [f.result() for f in [ex.submit(_safe_analyse, p, sym, tf, h) for p, sym in items]]
+    got = [r for r in results if r]
+    good = [r for r in got if r["sig"].signal != "WAIT" and r["fresh"] and r["passed"]]
+    good.sort(key=lambda r: -(0.6 * r["wilson"] + 0.4 * r["sig"].score))
+    return {"expiry": expiry, "at": time.time(), "good": good, "checked": len(got), "total": len(items), "idx": 0, "all": got}
+
+
+# ------------------------------------------------------------------ TRADE
+def _next_trade():
+    st.session_state["scan"]["idx"] += 1
+    st.session_state["trade_end"] = 0
+
+
+def page_trade():
+    st.markdown('<div class="lbl">TRADE TIME</div>', unsafe_allow_html=True)
+    expiry = st.radio("Trade time", TRADE_TIMES, horizontal=True, key="expiry", label_visibility="collapsed")
+    tf, h = EXPIRY[expiry]
+    tfm = TF_MINUTES[tf]
+    sc = st.session_state.get("scan")
+    label = "🔍 Find best trade" if not sc else "🔄 Scan again"
+    if st.button(label, type="primary", key="find"):
+        with st.spinner("Checking all pairs - picking the single best trade..."):
+            st.session_state["scan"] = sc = scan(expiry)
+        st.session_state["trade_end"] = 0
+    if not sc:
+        st.markdown('<div class="hint">Choose trade time, then tap <b>Find best trade</b>. You get ONE trade at a time.</div>', unsafe_allow_html=True)
+        return
+    if sc["expiry"] != expiry:
+        st.info("Trade time changed - tap Scan again.")
+        return
+    if sc["checked"] == 0:
+        st.error("No market data right now (market closed or data source busy). Try again in a minute.")
         show_html(countdown_html(tfm), 96)
         return
-    ind = add_indicators(res.df, s)
-    sig = evaluate_row(ind.iloc[-1], s, ind.index[-1])
-    age = (datetime.now(timezone.utc) - (ind.index[-1] + timedelta(minutes=tfm))).total_seconds()
-    too_old = age > max(2 * tfm, 3) * 60
-    if too_old:
-        sig.signal, sig.score = "WAIT", 0
-        sig.reasons.insert(0, f"Market data is {int(age // 60)} min old - the market is probably closed.")
-        if is_otc:
-            sig.reasons.append("Quotex OTC may be open, but there is no public price feed for it right now, so no signal.")
+    good, i = sc["good"], sc["idx"]
+    if not good:
+        st.warning("No safe trade right now. Best action: WAIT. Scan again after the next candle.")
+        st.caption(f"Checked {sc['checked']} of {sc['total']} pairs. Only trades that agree with the bigger trend and whose pair "
+                   "has a proven past win rate are shown.")
+        show_html(countdown_html(tfm), 96)
+        return
+    if i >= len(good):
+        st.info("That was the last good trade. Tap Scan again for fresh ones.")
+        show_html(countdown_html(tfm), 96)
+        return
 
-    # news gate: no technical signal during high-impact news for either currency
-    news = cached_news()
-    now_utc = datetime.now(timezone.utc)
-    nstate = news_state(news.events, pair, now_utc, include_medium=True) if news.status == "ok" else None
-    nhigh = news_state(news.events, pair, now_utc, include_medium=False) if news.status == "ok" else None
-    if nhigh and nhigh["phase"] == "active" and sig.signal != "WAIT":       # only HIGH impact news pauses the signal
-        e = nhigh["event"]
-        sig.signal = "WAIT"
-        sig.reasons = [f"News: {e['currency']} {e['title']} ({e['impact']} impact). Prices are unreliable until {nhigh['end'].astimezone(PKT):%H:%M} PKT."]
-
-    # past check for this exact pair + trade time (simulated on public data)
-    try:
-        bt = run_backtest(res.df, s).stats
-    except ValueError:
-        bt = None
-    n_past = (bt["wins"] + bt["losses"]) if bt else 0
-    be = bt["breakeven_win_rate"] if bt else 54.0
-    if not too_old and res.status == "ok" and not is_otc:      # OTC proxy signals are never saved as "verified" history
-        resolve_pending(res.df, symbol, tf)
-        log_signal(pair, symbol, tf, sig, s)
-
+    r = good[i]
+    sig = r["sig"]
+    age = r["age"]
     age_text = f"{int(max(age, 0))} s ago" if age < 120 else f"{int(age // 60)} min ago"
-    sig_time = (ind.index[-1] + timedelta(minutes=tfm)).astimezone(PKT).strftime("%H:%M:%S")
-    nc = "GREEN" if sig.signal == "BUY" else "RED" if sig.signal == "SELL" else "UNCLEAR"
-    st.markdown(trade_card(sig, pair, expiry, fmt_price(sig.entry_price), age_text, sig_time, sig.lean, tf, nc), unsafe_allow_html=True)
-    if nstate:
-        e = nstate["event"]
-        when = "NOW" if nstate["phase"] == "active" else f"in {int((nstate['start'] - datetime.now(timezone.utc)).total_seconds() // 60)} min"
-        st.warning(f"News {when}: {e['currency']} {e['title']} ({e['impact']} impact). Volatile roughly "
-                   f"{nstate['start'].astimezone(PKT):%H:%M} to {nstate['end'].astimezone(PKT):%H:%M} PKT.")
-    elif news.status != "ok":
-        st.caption("News feed unavailable right now - check the economic calendar yourself before trading.")
+    sig_time = (r["ind"].index[-1] + timedelta(minutes=tfm)).astimezone(PKT).strftime("%H:%M:%S")
+    nc = "GREEN" if sig.signal == "BUY" else "RED"
+    st.markdown(trade_card(sig, r["pair"], expiry, fmt_price(sig.entry_price), age_text, sig_time, sig.lean, tf, nc), unsafe_allow_html=True)
+    log_signal(r["pair"], r["symbol"], tf, sig, replace(S, horizon_bars=h))
+    st.success(f"Past check on {r['pair']}: {r['win']:.0f}% wins in {r['n']} signals (needs {r['be']:.0f}% to break even). "
+               "Bigger trend agrees.")
+    st.caption(f"Trade {i + 1} of {len(good)} good trades found.")
 
-    if is_otc:
-        st.warning("OTC proxy: Quotex OTC prices are made by Quotex and are not public. This signal is estimated from the real "
-                   "market price of the same pair, so it can be wrong. Treat it as low-confidence. No OTC accuracy is claimed.")
-    secs = tfm * h * 60
     end = st.session_state.get("trade_end", 0)
-    if sig.signal != "WAIT" and st.button(f"▶ Start {expiry} trade timer", key="start_timer"):
-        end = st.session_state["trade_end"] = time.time() + secs
+    if st.button(f"▶ Start {expiry} trade timer", key="start_timer"):
+        end = st.session_state["trade_end"] = time.time() + tfm * h * 60
     if end and time.time() < end + 30:
         show_html(trade_timer_html(end, "Trade ends in"), 120)
     else:
         show_html(countdown_html(tfm), 96)
-    if not too_old and age > tfm * 60:
-        st.markdown('<div class="note">A newer candle has closed - tap Get signal for a fresh one.</div>', unsafe_allow_html=True)
+    if age > tfm * 60:
+        st.markdown('<div class="note">A newer candle has closed - tap Scan again for a fresh trade.</div>', unsafe_allow_html=True)
 
-    if bt and n_past >= 20:
-        wr = bt["win_rate"]
-        if wr >= be + 3:
-            st.success(f"Past check: {wr:.0f}% wins on the last {n_past} signals for {pair} ({expiry}). Needs {be:.0f}% to break even.")
-        else:
-            st.warning(f"Past check: only {wr:.0f}% wins on the last {n_past} signals for {pair} ({expiry}). Needs {be:.0f}% to break even.")
-    else:
-        st.info("Not enough past signals on this pair to check how it performed.")
-    st.caption("Past results are simulated on the real-market proxy, NOT on Quotex OTC prices." if is_otc
-               else f"Past results are simulated on public data. {QUOTEX_NOTE}")
-
+    st.button("Next trade ➜", key="next", on_click=_next_trade, disabled=(i + 1 >= len(good)))
     with st.expander("📊 Chart"):
-        st.plotly_chart(simple_chart(ind, f"{pair} - {tf}", 60, skip_weekends=True), config={"displayModeBar": False}, theme=None)
-    with st.expander("Why this signal?"):
+        st.plotly_chart(simple_chart(r["ind"], f"{r['pair']} - {tf}", 60, skip_weekends=True), config={"displayModeBar": False}, theme=None)
+    with st.expander("Why this trade?"):
         if sig.confirmations:
             st.dataframe(pd.DataFrame(sig.confirmations), hide_index=True)
-        for r in sig.reasons:
-            st.write("• " + r)
-        st.caption(f"Data: {res.source}. Last candle {ind.index[-1]:%H:%M} UTC. Strength shows how many indicators agree - it is not a probability of winning.")
-    creds = telegram_creds()
-    if creds and sig.signal != "WAIT" and st.button("Send to Telegram", key="tg_send"):
-        ok, msg = send_message(creds[0], creds[1], format_signal_message(pair, tf, sig, expiry, RISK_WARNING))
-        (st.success if ok else st.error)(msg)
-
-
-@st.fragment(run_every=5)
-def live_view(pair: str, expiry: str):
-    show_signal(pair, expiry, quiet=True)
-
-
-def page_trade():
-    st.markdown('<div class="lbl">MARKET</div>', unsafe_allow_html=True)
-    mode = st.radio("Market", ["Forex", "OTC"], horizontal=True, key="mode", label_visibility="collapsed")
-    st.markdown('<div class="lbl">PAIR</div>', unsafe_allow_html=True)
-    if mode == "OTC":
-        pair = st.selectbox("Pair", list(OTC_PAIRS), key="pair_otc", label_visibility="collapsed")
-    else:
-        pair = st.selectbox("Pair", list(PAIRS), key="pair", label_visibility="collapsed")
-    st.markdown(f'<div class="picked">{pair}</div>', unsafe_allow_html=True)
-    st.markdown('<div class="lbl">TRADE TIME</div>', unsafe_allow_html=True)
-    expiry = st.radio("Trade time", TRADE_TIMES, horizontal=True, key="expiry", label_visibility="collapsed")
-    auto = st.toggle("Live: update every 5 seconds", key="auto")
-    if st.button("Get signal now", type="primary", key="go"):
-        st.cache_data.clear()
-        st.session_state["want"] = True
-    if not (auto or st.session_state.get("want")):
-        st.markdown('<div class="hint">Choose a pair and trade time, then tap <b>Get signal now</b></div>', unsafe_allow_html=True)
-        return
-    (live_view if auto else show_signal)(pair, expiry)
-
-
-# ------------------------------------------------------------------ NEWS
-IMPACT_ICON = {"High": "🔴 High", "Medium": "🟠 Medium", "Low": "⚪ Low"}
-
-
-def page_news():
-    st.markdown('<div class="h2">News</div><div class="muted">Big news makes prices jump, so technical signals are paused around it. '
-                'Times are in Pakistan time (PKT).</div>', unsafe_allow_html=True)
-    news = cached_news()
-    if news.status != "ok":
-        st.error(news.message + " Check an economic calendar yourself before trading.")
-        return
-    now = datetime.now(timezone.utc)
-    ccys = ["All", "USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD"]
-    ccy = st.radio("Currency", ccys, horizontal=True, key="news_ccy", label_visibility="collapsed")
-    show_low = st.toggle("Show low impact too", key="news_low")
-    ev = [e for e in news.events if (ccy == "All" or e["currency"] == ccy) and (show_low or e["impact"] != "Low")]
-    upcoming = [e for e in ev if e["time"] + timedelta(minutes=WINDOWS[e["impact"]][1]) >= now]
-    if not upcoming:
-        st.info("No more events in the feed for this filter this week.")
-        return
-    nxt = next((e for e in upcoming if e["impact"] == "High"), upcoming[0])
-    s, en = nxt["time"] - timedelta(minutes=WINDOWS[nxt["impact"]][0]), nxt["time"] + timedelta(minutes=WINDOWS[nxt["impact"]][1])
-    mins = int((nxt["time"] - now).total_seconds() // 60)
-    left = "happening now" if mins <= 0 else (f"in {mins} min" if mins < 120 else f"in {mins // 60} h {mins % 60} min")
-    st.markdown(f'<div class="trade wait"><div class="pair">NEXT BIG EVENT</div><div class="sub2" style="margin-top:.4rem">{nxt["currency"]} · {nxt["title"]}</div>'
-                f'<div class="lean" style="color:#e8c468">{IMPACT_ICON[nxt["impact"]]} · {nxt["time"].astimezone(PKT):%a %H:%M} PKT · {left}</div>'
-                f'<div class="why">Volatile roughly {s.astimezone(PKT):%H:%M} to {en.astimezone(PKT):%H:%M} PKT (rule of thumb, not exact)</div></div>',
-                unsafe_allow_html=True)
-    cards = []
-    for e in upcoming[:25]:
-        a, b = e["time"] - timedelta(minutes=WINDOWS[e["impact"]][0]), e["time"] + timedelta(minutes=WINDOWS[e["impact"]][1])
-        vol = f" &middot; Volatile {a.astimezone(PKT):%H:%M}-{b.astimezone(PKT):%H:%M}" if e["impact"] != "Low" else ""
-        fp = " &middot; ".join(x for x in (f"Forecast {html.escape(e['forecast'])}" if e["forecast"] else "", f"Previous {html.escape(e['previous'])}" if e["previous"] else "") if x)
-        cards.append(f'<div class="ev"><div class="evt"><b>{e["time"].astimezone(PKT):%H:%M}</b><span>{e["time"].astimezone(PKT):%a %d %b}</span></div>'
-                     f'<div><div class="evh"><span class="ccy">{html.escape(e["currency"])}</span>{html.escape(e["title"])}<span class="imp {e["impact"]}">{e["impact"]}</span></div>'
-                     f'<div class="evs">{fp}{vol}</div></div></div>')
-    st.markdown("".join(cards), unsafe_allow_html=True)
-    st.caption(f"{news.message} How long news affects prices is not in the feed; the windows are common rules of thumb "
-               "(High: 15 min before to 60 min after, Medium: 5 before to 30 after).")
-
-
-# ------------------------------------------------------------------ BEST TIME
-def fmt_h(h: int) -> str:
-    return f"{h % 24:02d}:00"
-
-
-def page_besttime():
-    st.markdown('<div class="h2">Best time to trade</div><div class="muted">Busy hours have bigger moves and cleaner trends. Quiet hours are '
-                'choppy. All times are Pakistan time (PKT).</div>', unsafe_allow_html=True)
-    now = datetime.now(timezone.utc)
-    win = session_windows(now)
-    st.markdown('<div class="lbl">FOREX SESSIONS</div>', unsafe_allow_html=True)
-    rows = []
-    for name in ("Sydney", "Tokyo", "London", "New York"):
-        o, c = win[name]
-        status = '<span class="on">● Open now</span>' if o <= now < c else f"<span>opens in {int((o - now).total_seconds() // 3600)} h</span>"
-        rows.append(f'<div class="ses"><b>{name}</b><span>{o.astimezone(PKT):%a %H:%M} - {c.astimezone(PKT):%H:%M} PKT</span>{status}</div>')
-    st.markdown("".join(rows), unsafe_allow_html=True)
-    ov = overlap(win["London"], win["New York"])
-    if ov:
-        live = ov[0] <= now < ov[1]
-        st.success(f"{'NOW: ' if live else ''}London + New York overlap: {ov[0].astimezone(PKT):%a %H:%M} to {ov[1].astimezone(PKT):%H:%M} PKT. "
-                   "This is usually the busiest, most liquid time.")
-    st.markdown('<div class="lbl">BEST HOURS FOR A PAIR</div>', unsafe_allow_html=True)
-    pair = st.selectbox("Pair", list(PAIRS), key="bt_pair", label_visibility="collapsed")
-    st.markdown(f'<div class="picked">{pair}</div>', unsafe_allow_html=True)
-    res = cached_fetch(PAIRS[pair][1], "15m", True)
-    act = hourly_activity(res.df) if res.df is not None else None
-    if act is None or act.max() == 0:
-        st.warning("Not enough recent data for this pair to measure its busy hours. Try again in a minute or pick another pair.")
-        return
-    top = [int(h) for h in act.sort_values(ascending=False).head(4).index]
-    quiet = [int(h) for h in act.sort_values().head(4).index]
-    cur_h = datetime.now(PKT).hour
-    level = act.iloc[cur_h] / act.max()
-    label = "🟢 Busy" if level >= 0.75 else "🟡 Normal" if level >= 0.5 else "🔴 Quiet"
-    st.markdown(f'<div class="trade wait"><div class="pair">{pair} RIGHT NOW</div><div class="big" style="font-size:2.2rem;color:#e8c468">{label}</div>'
-                f'<div class="sub2">{level * 100:.0f}% of this pair\'s busiest hour</div>'
-                f'<div class="why">Best hours (PKT): {", ".join(f"{fmt_h(a)}-{fmt_h(b)}" for a, b in merge_hours(top))}<br>'
-                f'Quietest (avoid): {", ".join(f"{fmt_h(a)}-{fmt_h(b)}" for a, b in merge_hours(quiet))}</div></div>', unsafe_allow_html=True)
-    fig = go.Figure(go.Bar(x=[fmt_h(h) for h in range(24)], y=[float(v) for v in act.values],
-                           marker_color=["#e8c468" if h in top else "#2a3547" for h in range(24)]))
-    fig.update_layout(template="plotly_dark", paper_bgcolor="#0b0e14", plot_bgcolor="#0b0e14", height=260, margin=dict(l=6, r=6, t=30, b=6),
-                      title="Average candle size by hour (PKT)", dragmode=False)
-    st.plotly_chart(fig, config={"displayModeBar": False}, theme=None)
-    home = sorted({HOME[c] for c in pair_currencies(pair) if c in HOME})
-    st.caption(f"Measured from the last ~30 days of 15-minute candles. {pair} is driven by the {' and '.join(home)} session(s). "
-               "Busy does not mean profitable - it only means bigger moves.")
-
-
-# ------------------------------------------------------------------ BEST PAIRS
-def apply_best(pair, expiry, setup):
-    st.session_state["mode"], st.session_state["pair"], st.session_state["expiry"] = "Forex", pair, expiry
-    st.session_state["settings"] = replace(st.session_state["settings"], **setup)
-    st.session_state["page"], st.session_state["want"] = "Trade", True
-
-
-def page_best():
-    st.markdown('<div class="h2">Best pairs</div><div class="muted">Checks every forex pair and shows which ones held up on data '
-                'the optimizer never saw. Most pairs will show "No edge" - that is a useful answer.</div>', unsafe_allow_html=True)
-    st.markdown('<div class="lbl">TRADE TIME</div>', unsafe_allow_html=True)
-    expiry = st.radio("Trade time", TRADE_TIMES, horizontal=True, key="expiry_b", label_visibility="collapsed")
-    if st.button("Find best pairs", type="primary", key="scan"):
-        tf, h = EXPIRY[expiry]
-        rows, items = [], list(MARKETS["Forex"].items())
-        prog = st.progress(0.0)
-        for i, (pair, sym) in enumerate(items):
-            prog.progress((i + 1) / len(items), text=pair)
-            res = cached_fetch(sym, tf, S.drop_last_candle)
-            if res.df is None:
-                rows.append({"pair": pair, "verdict": "No data"})
-                continue
-            try:
-                top, _ = optimize(res.df, replace(S, horizon_bars=h), horizons=[h])
-            except ValueError:
-                rows.append({"pair": pair, "verdict": "Too little data"})
-                continue
-            if top.empty:
-                rows.append({"pair": pair, "verdict": "Too few signals"})
-                continue
-            b = top.iloc[0]
-            setup = dict(ema_fast=int(b.ema_fast), ema_slow=int(b.ema_slow), min_adx=float(b.min_adx), min_score=int(b.min_score))
-            sv = replace(S, horizon_bars=h, **setup)
-            ind = add_indicators(res.df, sv)
-            now = evaluate_row(ind.iloc[-1], sv, ind.index[-1])
-            rows.append({"pair": pair, "verdict": "Passed" if b.passed else "No edge",
-                         "test_win": float(b.test_win) if pd.notna(b.test_win) else None,
-                         "test_n": int(b.test_trades), "now": now.signal, "setup": setup})
-        prog.empty()
-        st.session_state["best"] = {"expiry": expiry, "rows": rows}
-    best = st.session_state.get("best")
-    if not best:
-        return
-    rank = {"Passed": 0, "No edge": 1}
-    rows = sorted(best["rows"], key=lambda r: (rank.get(r["verdict"], 2), -(r.get("test_win") or 0)))
-    st.dataframe(pd.DataFrame([{"Pair": r["pair"],
-                                "Result": ("✅ " if r["verdict"] == "Passed" else "❌ " if r["verdict"] == "No edge" else "") + r["verdict"],
-                                "Past win %": round(r["test_win"], 1) if r.get("test_win") is not None else None,
-                                "Signals tested": r.get("test_n"), "Signal now": r.get("now")} for r in rows]), hide_index=True)
-    st.caption(f"Trade time {best['expiry']}. Past win % comes from the 30% of candles the optimizer never saw. "
-               "Public data, not Quotex prices. Passed = encouraging, not proof - confirm on a demo account first.")
-    passed = [r for r in rows if r["verdict"] == "Passed"]
-    if not passed:
-        st.warning("No pair passed for this trade time. Best action: no trade. Try another trade time.")
-        return
-    pick = st.radio("Open a passed pair", [r["pair"] for r in passed], horizontal=True, key="pick_pair")
-    r = next(x for x in passed if x["pair"] == pick)
-    st.button("Open in Trade", type="primary", key="open_trade", on_click=apply_best, args=(pick, best["expiry"], r["setup"]))
+        for x in sig.reasons:
+            st.write("• " + x)
+        st.caption("Strength shows how many indicators agree - it is not a probability of winning. " + QUOTEX_NOTE)
 
 
 # ------------------------------------------------------------------ HISTORY
@@ -1452,89 +954,80 @@ def page_history():
                 'trade time. Unfinished signals stay "pending".</div>', unsafe_allow_html=True)
     h = history_load()
     if h.empty:
-        st.info("No signals saved yet. BUY/SELL signals are saved automatically when you tap Get signal.")
+        st.info("No trades saved yet. Every trade shown on the Trade page is saved here automatically.")
         return
     if st.button("Update pending results", key="resolve"):
         n = 0
+        prov = YahooProvider()
         for (sym, tf), _ in h[h["status"] == "pending"].groupby(["symbol", "timeframe"]):
-            res = cached_fetch(sym, tf, S.drop_last_candle)
+            res = prov.fetch(sym, tf, S.drop_last_candle)
             if res.df is not None:
                 n += resolve_pending(res.df, sym, tf)
-        st.success(f"Updated {n} signal(s).")
+        st.success(f"Updated {n} trade(s).")
         h = history_load()
-    pick = st.selectbox("Pair", ["All"] + sorted(h["asset"].dropna().unique()), key="hist_pair")
-    view = h if pick == "All" else h[h["asset"] == pick]
-    stt = history_stats(view)
+    stt = history_stats(h)
     c = st.columns(3)
     c[0].metric("Wins", stt["wins"]); c[1].metric("Losses", stt["losses"])
     c[2].metric("Win rate", f"{stt['win_rate']:.0f}%" if stt["win_rate"] is not None else "n/a")
     st.caption(f"{stt['total']} saved, {stt['pending']} pending, {stt['draws']} draws.")
-    st.dataframe(view.iloc[::-1][["bar_time", "asset", "timeframe", "signal", "entry_price", "exit_price", "outcome", "status"]], hide_index=True)
-    st.download_button("⬇ Export (CSV)", view.to_csv(index=False).encode(), file_name="signal_history.csv", mime="text/csv")
+    st.dataframe(h.iloc[::-1][["bar_time", "asset", "timeframe", "signal", "entry_price", "exit_price", "outcome", "status"]], hide_index=True)
+    st.download_button("⬇ Export (CSV)", h.to_csv(index=False).encode(), file_name="signal_history.csv", mime="text/csv")
     st.caption("On the free server this list resets when the app restarts - export it now and then.")
     with st.expander("Delete all"):
-        if st.checkbox("Yes, delete all saved signals") and st.button("Delete", key="wipe"):
+        if st.checkbox("Yes, delete all saved trades") and st.button("Delete", key="wipe"):
             history_save(pd.DataFrame(columns=HISTORY_COLUMNS))
             st.rerun()
 
 
-# ------------------------------------------------------------------ SETTINGS
-def page_settings():
-    st.markdown('<div class="h2">Settings</div><div class="muted">Advanced. The defaults are fine to start.</div>', unsafe_allow_html=True)
-    with st.form("settings"):
-        a, b, c = st.columns(3)
-        ema_fast = a.number_input("EMA fast", 2, 200, S.ema_fast)
-        ema_slow = b.number_input("EMA slow", 3, 200, S.ema_slow)
-        rsi_period = c.number_input("RSI period", 2, 100, S.rsi_period)
-        a, b, c = st.columns(3)
-        macd_fast = a.number_input("MACD fast", 2, 100, S.macd_fast)
-        macd_slow = b.number_input("MACD slow", 3, 100, S.macd_slow)
-        macd_signal = c.number_input("MACD signal", 2, 50, S.macd_signal)
-        a, b, c = st.columns(3)
-        min_adx = a.number_input("Min trend strength (ADX)", 0.0, 60.0, float(S.min_adx), 1.0)
-        min_score = b.number_input("Min strength score", 0, 100, S.min_score)
-        sr = c.number_input("Support/resistance candles", 5, 200, S.sr_lookback)
-        a, b, c = st.columns(3)
-        rsi_x = a.number_input("RSI exhaustion level", 50, 100, S.rsi_extreme)
-        adx_p = b.number_input("ADX period", 2, 100, S.adx_period)
-        payout = c.number_input("Payout %", 50.0, 100.0, float(S.payout_pct), 1.0)
-        cost = st.number_input("Cost (% of price)", 0.0, 1.0, float(S.cost_pct), 0.001, format="%.4f")
-        drop = st.checkbox("Ignore the still-forming last candle (recommended)", S.drop_last_candle)
-        if st.form_submit_button("Save settings", type="primary"):
-            new = Settings(int(ema_fast), int(ema_slow), int(rsi_period), int(rsi_x), int(macd_fast), int(macd_slow),
-                           int(macd_signal), int(adx_p), float(min_adx), int(sr), int(min_score), S.horizon_bars,
-                           float(payout), float(cost), S.chart_bars, bool(drop))
-            errs = new.validate()
-            if errs:
-                for e in errs:
-                    st.error(e)
-            else:
-                st.session_state.settings = new
-                st.success("Saved.")
-                st.rerun()
-    if st.button("Reset to defaults", key="reset"):
-        st.session_state.settings = Settings()
-        st.rerun()
-    st.markdown("**Telegram alerts (optional)**")
-    st.caption("Better: put TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Streamlit secrets. Values typed here stay only in this session.")
-    tok = st.text_input("Bot token", type="password", value=st.session_state.get("tg_token", ""))
-    chat = st.text_input("Chat ID", value=st.session_state.get("tg_chat", ""))
-    if st.button("Save & send test message", key="tg_test"):
-        st.session_state.tg_token, st.session_state.tg_chat = tok.strip(), chat.strip()
-        ok, msg = send_message(tok.strip(), chat.strip(), "AHMED AI TRADER test message. No trading signal.")
-        (st.success if ok else st.error)(msg)
+# ------------------------------------------------------------------ TEST (real data check)
+def page_test():
+    st.markdown('<div class="h2">Real-data test</div><div class="muted">Checks every pair on real Yahoo candles with the same rules '
+                'as the app. Take a screenshot of the result table.</div>', unsafe_allow_html=True)
+    expiry = st.radio("Trade time", TRADE_TIMES, horizontal=True, key="expiry_t", label_visibility="collapsed")
+    if st.button("Run real-data test", type="primary", key="run_test"):
+        with st.spinner("Testing all pairs on real data..."):
+            st.session_state["test"] = scan(expiry)
+    t = st.session_state.get("test")
+    if not t:
+        return
+    if t["expiry"] != expiry:
+        st.info("Trade time changed - tap Run real-data test.")
+        return
+    rows = t["all"]
+    if not rows:
+        st.error("No data received (market closed or data source busy). Try again later.")
+        return
+    be = rows[0]["be"]
+    df = pd.DataFrame([{"Pair": r["pair"], "Signals (no filter)": r["n0"],
+                        "Win % (no filter)": round(r["win0"], 1) if r["win0"] is not None else None,
+                        "Signals (with filter)": r["n"],
+                        "Win % (with filter)": round(r["win"], 1) if r["win"] is not None else None,
+                        "Passed": "YES" if r["passed"] else "no"} for r in rows])
+    st.dataframe(df.sort_values("Win % (with filter)", ascending=False, na_position="last"), hide_index=True)
+    n0, w0 = sum(r["n0"] for r in rows), sum(r["w0"] for r in rows)
+    n1, w1 = sum(r["n"] for r in rows), sum(r["w"] for r in rows)
+    c = st.columns(3)
+    c[0].metric("All pairs, no filter", f"{100 * w0 / n0:.1f}%" if n0 else "n/a", f"{n0} signals")
+    c[1].metric("All pairs, with filter", f"{100 * w1 / n1:.1f}%" if n1 else "n/a", f"{n1} signals")
+    c[2].metric("Break-even needs", f"{be:.1f}%")
+    st.caption(f"{t['checked']} of {t['total']} pairs had data. Win % above break-even over many signals = good sign. "
+               "Public Yahoo data, not Quotex prices.")
+    st.download_button("⬇ Export (CSV)", df.to_csv(index=False).encode(), file_name="real_data_test.csv", mime="text/csv")
 
 
 # ------------------------------------------------------------------ MAIN
 header()
-page = st.radio("Menu", ["Trade", "News", "Best Time", "Best Pairs", "History", "Settings"], horizontal=True,
-                label_visibility="collapsed", key="page")
+tab_trade, tab_hist, tab_test = st.tabs(["Trade", "History", "Test"])
 try:
-    {"Trade": page_trade, "News": page_news, "Best Time": page_besttime, "Best Pairs": page_best,
-     "History": page_history, "Settings": page_settings}[page]()
+    with tab_trade:
+        page_trade()
+    with tab_hist:
+        page_history()
+    with tab_test:
+        page_test()
 except Exception:
-    log.exception("Unhandled error on page %s", page)
-    st.error("Something went wrong. Please tap Get signal again, or change the pair.")
+    log.exception("Unhandled error")
+    st.error("Something went wrong. Please tap the button again.")
     with st.expander("Technical details (send a screenshot of this)"):
         st.code(traceback.format_exc())
 st.caption("⚠ " + RISK_WARNING)
