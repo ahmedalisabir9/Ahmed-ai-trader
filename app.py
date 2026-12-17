@@ -1,4 +1,4 @@
-# AHMED AI TRADER - single-file version (generated). Educational analysis only; never places trades.
+# AHMED AI TRADER - single-file version. Educational analysis only; never places trades.
 
 # ======== config.py ========
 # Central configuration, default settings and logging for AHMED AI TRADER.
@@ -25,6 +25,7 @@ MARKETS = {
               "GBP/CHF": "GBPCHF=X", "AUD/CAD": "AUDCAD=X", "CAD/JPY": "CADJPY=X", "CHF/JPY": "CHFJPY=X",
               "NZD/JPY": "NZDJPY=X"},
 }
+MARKETS["Forex"] = dict(sorted(MARKETS["Forex"].items()))      # pairs in A-Z order
 PAIRS = {name: ("Forex", sym) for name, sym in MARKETS["Forex"].items()}
 TRADE_TIMES = ["1 min", "2 min", "3 min", "5 min"]   # shortest real option is 1 min (no free data below that)
 
@@ -51,12 +52,13 @@ class Settings:
     adx_period: int = 14
     min_adx: float = 20.0        # trend-strength threshold
     sr_lookback: int = 30        # candles used for support / resistance
-    min_score: int = 60          # minimum alignment score for BUY / SELL
+    min_score: int = 70          # minimum alignment score for BUY / SELL
     horizon_bars: int = 3        # analysis horizon in candles
     payout_pct: float = 85.0     # binary-style payout used in backtests / stats
     cost_pct: float = 0.005      # spread/slippage as % of price
     chart_bars: int = 150
     drop_last_candle: bool = True  # ignore the still-forming candle
+    use_htf: bool = True         # higher-timeframe trend must agree with the signal
 
     def validate(self) -> list:
         e = []
@@ -182,6 +184,26 @@ def warmup_bars(s) -> int:
                    3 * s.adx_period, s.sr_lookback + 1))
 
 
+HTF_MINUTES = {1: 5, 5: 15, 15: 60, 30: 120, 60: 240}
+
+
+def htf_bias(df: pd.DataFrame, s) -> pd.Series:
+    """+1 / -1 = trend of a SLOWER timeframe, using only COMPLETED slow candles (no look-ahead).
+    NaN while there is not enough data."""
+    idx = df.index
+    out = pd.Series(np.nan, index=idx)
+    if len(idx) < 10:
+        return out
+    step = int(round(idx.to_series().diff().dropna().dt.total_seconds().median() / 60)) or 1
+    rule = f"{HTF_MINUTES.get(step, step * 5)}min"
+    c = df["close"].resample(rule, label="left", closed="left").last().dropna()
+    if len(c) < 40:
+        return out
+    b = np.sign(ema(c, s.ema_fast) - ema(c, s.ema_slow))
+    b = b.where(np.arange(len(b)) >= 30).shift(1)      # shift: a slow candle counts only after it closed
+    return b.reindex(idx, method="ffill")
+
+
 def add_indicators(df: pd.DataFrame, s) -> pd.DataFrame:
     out = df.copy()
     c = out["close"]
@@ -194,22 +216,24 @@ def add_indicators(df: pd.DataFrame, s) -> pd.DataFrame:
     out["support"] = out["low"].rolling(s.sr_lookback).min().shift(1)
     out["resistance"] = out["high"].rolling(s.sr_lookback).max().shift(1)
     out["pattern"] = candle_pattern(out)
+    out["macd_hist_prev"] = out["macd_hist"].shift(1)
+    out["htf_bias"] = htf_bias(out, s) if getattr(s, "use_htf", True) else 0.0
     out["ready"] = np.arange(len(out)) >= warmup_bars(s)
     return out
 
 # ======== signals/engine.py ========
 # Transparent rule-based signal engine with a 0-100 indicator-alignment score.
-# 
+#
 # The score measures how many indicators agree. It is NOT a probability of winning.
-# Points: EMA 25 | RSI up to 20 | MACD 25 | ADX up to 15 | candle pattern 10 | S/R room 5.
-# BUY/SELL needs EMA + RSI + MACD + trend strength (ADX) all aligned AND score >= min_score.
+# Points: EMA 20 | RSI up to 15 | MACD 20 | ADX up to 10 | higher timeframe 15 | momentum 10 | pattern 5 | S/R room 5.
+# BUY/SELL needs EMA + RSI + MACD + trend strength (ADX) + higher-timeframe trend ALL aligned AND score >= min_score.
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
 
-REQUIRED = ["ema_fast", "ema_slow", "rsi", "macd", "macd_signal", "macd_hist",
-            "adx", "atr", "support", "resistance"]
+REQUIRED = ["ema_fast", "ema_slow", "rsi", "macd", "macd_signal", "macd_hist", "macd_hist_prev",
+            "adx", "atr", "support", "resistance", "htf_bias"]
 
 
 @dataclass
@@ -252,24 +276,31 @@ def evaluate_row(row, s, bar_time=None) -> Signal:
     rsi_detail = f"RSI {rsi_v:.1f}" + (" (exhausted move)" if exhausted else "")
     macd_ok = row["macd_hist"] * bias > 0
     adx_ok = row["adx"] >= s.min_adx
+    htf_v = float(row["htf_bias"])
+    htf_ok = True if not s.use_htf else bool(htf_v * bias > 0)
+    htf_txt = "filter off" if not s.use_htf else ("slower timeframe is UP" if htf_v > 0 else "slower timeframe is DOWN" if htf_v < 0 else "slower timeframe is flat")
+    mom_ok = bool((row["close"] - row["ema_fast"]) * bias > 0 and row["macd_hist"] * bias > row["macd_hist_prev"] * bias)
     pat = int(row["pattern"]) if not pd.isna(row.get("pattern", np.nan)) else 0
     room = (row["resistance"] - row["close"]) if bias > 0 else (row["close"] - row["support"])
     sr_ok = bool(room >= 0.5 * row["atr"] or room < 0)  # room to move, or a breakout
 
     total = 0.0
-    total += add("EMA fast vs slow", True, f"EMA{s.ema_fast} {'>' if bias > 0 else '<'} EMA{s.ema_slow}", 25, 25)
+    total += add("EMA fast vs slow", True, f"EMA{s.ema_fast} {'>' if bias > 0 else '<'} EMA{s.ema_slow}", 20, 20)
     total += add("RSI", rsi_ok, rsi_detail,
-                 (10 + 10 * min(abs(rsi_v - 50) / 20, 1)) if rsi_ok else 0, 20)
-    total += add("MACD", macd_ok, f"histogram {row['macd_hist']:.5g}", 25 if macd_ok else 0, 25)
+                 (7.5 + 7.5 * min(abs(rsi_v - 50) / 20, 1)) if rsi_ok else 0, 15)
+    total += add("MACD", macd_ok, f"histogram {row['macd_hist']:.5g}", 20 if macd_ok else 0, 20)
     total += add("Trend strength (ADX)", adx_ok, f"ADX {row['adx']:.1f} (min {s.min_adx:g})",
-                 15 * min(row["adx"] / (2 * s.min_adx), 1) if adx_ok and s.min_adx > 0 else (15 if adx_ok else 0), 15)
+                 10 * min(row["adx"] / (2 * s.min_adx), 1) if adx_ok and s.min_adx > 0 else (10 if adx_ok else 0), 10)
+    total += add("Higher timeframe", htf_ok, htf_txt, 15 if (htf_ok and s.use_htf) else 0, 15)
+    total += add("Momentum", mom_ok, "price beyond fast EMA, MACD getting stronger" if mom_ok else "momentum fading",
+                 10 if mom_ok else 0, 10)
     pat_txt = {1: "bullish pattern", -1: "bearish pattern", 0: "no pattern"}[pat]
-    total += add("Candlestick pattern", pat == bias, pat_txt, 10 if pat == bias else 0, 10)
+    total += add("Candlestick pattern", pat == bias, pat_txt, 5 if pat == bias else 0, 5)
     total += add("Support / resistance room", sr_ok, "room to move" if sr_ok else "price near a barrier",
                  5 if sr_ok else 0, 5)
 
     score = int(round(min(total, 100)))
-    core_ok = rsi_ok and macd_ok and adx_ok
+    core_ok = rsi_ok and macd_ok and adx_ok and htf_ok
     reasons = []
     if not rsi_ok:
         reasons.append("RSI does not confirm the EMA direction." if not exhausted else "RSI shows an exhausted move.")
@@ -277,17 +308,19 @@ def evaluate_row(row, s, bar_time=None) -> Signal:
         reasons.append("MACD conflicts with the EMA direction.")
     if not adx_ok:
         reasons.append("Trend is weak (ADX below minimum).")
+    if not htf_ok:
+        reasons.append("The slower (higher) timeframe trend disagrees.")
     if core_ok and score < s.min_score:
         reasons.append(f"Score {score} is below the minimum {s.min_score}.")
     final = word if core_ok and score >= s.min_score else "WAIT"
     if final != "WAIT":
-        reasons = [f"EMA, RSI, MACD and trend strength all confirm {word}."]
+        reasons = [f"EMA, RSI, MACD, trend strength and higher timeframe all confirm {word}."]
     return Signal(final, score, trend_label(bias, row["adx"], s), price, bar_time, conf, reasons)
 
 
 def generate_signals(ind: pd.DataFrame, s) -> pd.DataFrame:
     """Signal for every row using only data up to that row (no look-ahead).
-    Vectorised version of evaluate_row (same rules; a test checks they agree)."""
+    Vectorised version of evaluate_row (same rules)."""
     g = {k: ind[k].to_numpy(dtype=float) for k in REQUIRED + ["close"]}
     pat = ind["pattern"].to_numpy()
     bias = np.sign(g["ema_fast"] - g["ema_slow"])
@@ -300,19 +333,23 @@ def generate_signals(ind: pd.DataFrame, s) -> pd.DataFrame:
     macd_ok = g["macd_hist"] * bias > 0
     adx_ok = g["adx"] >= s.min_adx
     if s.min_adx > 0:
-        adx_pts = np.where(adx_ok, 15 * np.minimum(g["adx"] / (2 * s.min_adx), 1), 0.0)
+        adx_pts = np.where(adx_ok, 10 * np.minimum(g["adx"] / (2 * s.min_adx), 1), 0.0)
     else:
-        adx_pts = np.where(adx_ok, 15.0, 0.0)
+        adx_pts = np.where(adx_ok, 10.0, 0.0)
+    htf_ok = (g["htf_bias"] * bias > 0) if s.use_htf else np.ones(len(bias), dtype=bool)
+    mom_ok = ((g["close"] - g["ema_fast"]) * bias > 0) & (g["macd_hist"] * bias > g["macd_hist_prev"] * bias)
     room = np.where(long, g["resistance"] - g["close"], g["close"] - g["support"])
     sr_ok = (room >= 0.5 * g["atr"]) | (room < 0)
-    pts = 25.0
-    pts = pts + np.where(rsi_ok, 10 + 10 * np.minimum(np.abs(r - 50) / 20, 1), 0.0)
-    pts = pts + np.where(macd_ok, 25.0, 0.0)
+    pts = 20.0
+    pts = pts + np.where(rsi_ok, 7.5 + 7.5 * np.minimum(np.abs(r - 50) / 20, 1), 0.0)
+    pts = pts + np.where(macd_ok, 20.0, 0.0)
     pts = pts + adx_pts
-    pts = pts + np.where(pat == bias, 10.0, 0.0)
+    pts = pts + (np.where(htf_ok, 15.0, 0.0) if s.use_htf else 0.0)
+    pts = pts + np.where(mom_ok, 10.0, 0.0)
+    pts = pts + np.where(pat == bias, 5.0, 0.0)
     pts = pts + np.where(sr_ok, 5.0, 0.0)
     score = np.where(valid, np.rint(np.minimum(np.nan_to_num(pts), 100)), 0).astype(int)
-    go = valid & rsi_ok & macd_ok & adx_ok & (score >= s.min_score)
+    go = valid & rsi_ok & macd_ok & adx_ok & htf_ok & (score >= s.min_score)
     sig = np.where(go, np.where(long, "BUY", "SELL"), "WAIT")
     return pd.DataFrame({"signal": sig, "score": score}, index=ind.index)
 
@@ -408,7 +445,7 @@ import pandas as pd
 
 
 GRID = {"ema": [(5, 13), (9, 21), (12, 26), (21, 50)], "min_adx": [15, 20, 25, 30],
-        "min_score": [50, 60, 70, 80], "horizon": [1, 2, 3, 5]}
+        "min_score": [60, 70, 80, 90], "horizon": [1, 2, 3, 5]}
 MIN_CANDLES = 600
 
 
@@ -759,6 +796,13 @@ div[role="radiogroup"] label:has(input:checked) p {color:#1a1405 !important; fon
 .trade .grid span {display:block; font-size:.68rem; color:#8d99ab;}
 .trade .grid b {font-size:.92rem; color:#eef2f7;}
 .trade .why {margin-top:.9rem; font-size:.82rem; color:#b4bfce;}
+.live {border-radius:18px; padding:.7rem .95rem; margin:.6rem 0; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.12); display:flex; justify-content:space-between; align-items:center; gap:.6rem;}
+.live .l1 {font-size:.68rem; color:#8d99ab; letter-spacing:.08em; font-weight:700;}
+.live .px {font-size:1.35rem; font-weight:800; color:#eef2f7;}
+.live .tr {font-size:1.02rem; font-weight:800; text-align:right;}
+.live .t2 {font-size:.72rem; color:#8d99ab; text-align:right;}
+@keyframes blink {50% {opacity:.2}}
+.live .dot {display:inline-block; width:8px; height:8px; border-radius:50%; background:#2ee59d; margin-right:.4rem; animation:blink 1s infinite;}
 @media (max-width:480px) {.trade .big {font-size:2.7rem;} .brand {font-size:1.35rem;}}
 </style>
 """
@@ -790,6 +834,16 @@ def trade_card(sig, pair, expiry, price_text, age_text, time_text="", lean="") -
         f'<div class="why">{why}</div></div>'
     )
 
+def live_strip(price_text, cat, arrow, htf_text, now_text, auto) -> str:
+    color = {"UP": GREEN, "DOWN": RED}.get(cat, AMBER)
+    word = {"UP": "&#9650; UPTREND", "DOWN": "&#9660; DOWNTREND", "SIDEWAYS": "&#9679; SIDEWAYS", "WAIT": "&#9679; LOADING"}[cat]
+    head = '<span class="dot"></span>LIVE &middot; updates every 5 s' if auto else "LIVE PRICE &middot; auto-update is off"
+    return (f'<div class="live"><div><div class="l1">{head}</div>'
+            f'<div class="px">{price_text} <span style="color:{color};font-size:.9rem">{arrow}</span></div></div>'
+            f'<div><div class="tr" style="color:{color}">{word}</div>'
+            f'<div class="t2">Slower timeframe: {htf_text}</div><div class="t2">{now_text} PKT</div></div></div>')
+
+
 # ======== components/timer.py ========
 # Browser-side countdown to the next candle (uses the phone clock, UTC candle boundaries).
 def countdown_html(tf_minutes: int) -> str:
@@ -797,11 +851,11 @@ def countdown_html(tf_minutes: int) -> str:
 .b{border:1px solid #2a3547;border-radius:16px;background:#10151d;padding:.7rem .9rem;text-align:center}
 .l{font-size:.75rem;color:#8d99ab}.t{font-size:1.9rem;font-weight:800;letter-spacing:.04em}.s{font-size:.72rem;color:#8d99ab}</style>
 <div class="b"><div class="l" id="l">Next candle in</div><div class="t" id="t">--</div>
-<div class="s">Tap <b>Get signal</b> about 5 seconds after a new candle starts</div></div>
+<div class="s">The signal is re-checked as soon as a candle closes</div></div>
 <script>const P=""" + str(tf_minutes * 60) + """;
 function f(n){n=Math.max(0,Math.floor(n));return n>=60?Math.floor(n/60)+":"+String(n%60).padStart(2,"0"):n+" s"}
 function tick(){const now=Date.now()/1000,since=now%P,left=P-since,t=document.getElementById("t"),l=document.getElementById("l");
-if(since<8){l.textContent="New candle started "+Math.floor(since)+" s ago";t.textContent="Tap Get signal";t.style.color="#2ee59d"}
+if(since<8){l.textContent="New candle started "+Math.floor(since)+" s ago";t.textContent="Fresh signal";t.style.color="#2ee59d"}
 else{l.textContent="Next candle in";t.textContent=f(left);t.style.color=left<=10?"#f5a524":"#e6edf7"}}
 tick();setInterval(tick,250);</script>"""
 
@@ -883,7 +937,7 @@ def simple_chart(ind: pd.DataFrame, title: str, bars: int = 60, skip_weekends: b
 import logging
 import os
 import time
-from dataclasses import replace
+from dataclasses import astuple, replace
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
@@ -897,10 +951,13 @@ st.set_page_config(page_title=BRAND, page_icon="📈", layout="centered", initia
 st.markdown(CSS, unsafe_allow_html=True)
 
 # keep the choices when moving between pages
-for _k in ("pair", "expiry", "auto", "strict", "want", "page", "expiry_b", "trade_end"):
+st.session_state.setdefault("auto", True)        # 5-second live update is ON by default
+st.session_state.setdefault("want", True)        # show the signal as soon as the app opens
+st.session_state.setdefault("pair", "EUR/USD")
+for _k in ("pair", "expiry", "auto", "want", "page", "expiry_b", "trade_end"):
     if _k in st.session_state:
         st.session_state[_k] = st.session_state[_k]
-if "settings" not in st.session_state:
+if "settings" not in st.session_state or not hasattr(st.session_state.settings, "use_htf"):
     st.session_state.settings = Settings()
 S: Settings = st.session_state.settings
 PKT = timezone(timedelta(hours=5))   # Pakistan time (no daylight saving)
@@ -910,17 +967,20 @@ def fmt_price(p: float) -> str:
     return f"{p:,.5f}" if abs(p) < 10 else f"{p:,.3f}"
 
 
-@st.cache_data(ttl=15, show_spinner=False)
+@st.cache_data(ttl=5, show_spinner=False)
 def cached_fetch(symbol: str, tf: str, drop_last: bool) -> FetchResult:
     return YahooProvider().fetch(symbol, tf, drop_last)
 
 
 def show_html(html: str, height: int) -> None:
     """Small embedded HTML box (uses st.iframe on new Streamlit, the old API on older versions)."""
-    if hasattr(st, "iframe"):
-        st.iframe(html, height=height)
-    else:
-        st_components.html(html, height=height)
+    try:
+        if hasattr(st, "iframe"):
+            st.iframe(html, height=height)
+        else:
+            st_components.html(html, height=height)
+    except Exception:
+        log.warning("Could not draw the timer box")
 
 
 def telegram_creds():
@@ -953,13 +1013,47 @@ def show_signal(pair: str, expiry: str):
     tf, h = EXPIRY[expiry]
     s = replace(S, horizon_bars=h)
     tfm = TF_MINUTES[tf]
-    with st.spinner(f"Analyzing {pair}...  EMA · RSI · MACD"):
-        res = cached_fetch(symbol, tf, S.drop_last_candle)
-    if res.df is None or len(res.df) < 50:
-        st.error(f"No data for {pair} right now. {res.message} Try another pair, or tap Get signal again.")
+    auto = bool(st.session_state.get("auto"))
+    res = cached_fetch(symbol, tf, False)                 # includes the still-forming candle (for the LIVE strip)
+    full = res.df
+    if full is None or len(full) < 50:
+        st.error(f"No data for {pair} right now. {res.message} It will retry by itself.")
         show_html(countdown_html(tfm), 96)
         return
-    ind = add_indicators(res.df, s)
+    closed = full.iloc[:-1] if (S.drop_last_candle and len(full) > 1) else full
+    ind_full = add_indicators(full, s)
+    ind = ind_full.iloc[:len(closed)]                      # closed candles only: the signal uses these
+
+    # ---- LIVE strip: price + trend right now, and a alert when the trend changes
+    now_pkt = datetime.now(PKT).strftime("%H:%M:%S")
+    lr = ind_full.iloc[-1]
+    live_price = float(lr["close"])
+    lb = int(np.sign(lr["ema_fast"] - lr["ema_slow"])) if pd.notna(lr["ema_fast"]) and pd.notna(lr["ema_slow"]) else 0
+    if not bool(lr["ready"]) or pd.isna(lr["adx"]):
+        cat = "WAIT"
+    elif lb == 0 or lr["adx"] < s.min_adx:
+        cat = "SIDEWAYS"
+    else:
+        cat = "UP" if lb > 0 else "DOWN"
+    prev = st.session_state.get("live_prev")
+    key = f"{pair}|{tf}"
+    arrow = ""
+    if prev and prev["key"] == key:
+        arrow = "&#9650;" if live_price > prev["price"] else "&#9660;" if live_price < prev["price"] else "&#9644;"
+        if cat != "WAIT" and prev["trend"] not in ("WAIT", cat):
+            tlog = st.session_state.setdefault("trend_log", [])
+            tlog.insert(0, f"{now_pkt} PKT | {pair} | {prev['trend']} -> {cat} | price {fmt_price(live_price)}")
+            del tlog[20:]
+            try:
+                st.toast(f"Trend changed: {prev['trend']} -> {cat} ({pair})", icon="🔔")
+            except Exception:
+                pass
+    st.session_state["live_prev"] = {"key": key, "trend": cat, "price": live_price}
+    hb = lr["htf_bias"]
+    htf_text = "UP" if (pd.notna(hb) and hb > 0) else "DOWN" if (pd.notna(hb) and hb < 0) else "-"
+    st.markdown(live_strip(fmt_price(live_price), cat, arrow, htf_text, now_pkt, auto), unsafe_allow_html=True)
+
+    # ---- signal (closed candles only)
     sig = evaluate_row(ind.iloc[-1], s, ind.index[-1])
     age = (datetime.now(timezone.utc) - (ind.index[-1] + timedelta(minutes=tfm))).total_seconds()
     too_old = age > max(2 * tfm, 3) * 60
@@ -967,21 +1061,24 @@ def show_signal(pair: str, expiry: str):
         sig.signal, sig.score = "WAIT", 0
         sig.reasons.insert(0, f"Market data is {int(age // 60)} min old - the market is probably closed.")
 
-    # past check for this exact pair + trade time (simulated on public data)
-    try:
-        bt = run_backtest(res.df, s).stats
-    except ValueError:
-        bt = None
+    # past check for this exact pair + trade time (simulated on public data); recomputed once per candle
+    bt_key = (symbol, tf, h, str(ind.index[-1]), astuple(s))
+    cache = st.session_state.setdefault("_bt", {})
+    if bt_key not in cache:
+        cache.clear()
+        try:
+            cache[bt_key] = run_backtest(closed, s).stats
+        except ValueError:
+            cache[bt_key] = None
+    bt = cache[bt_key]
     n_past = (bt["wins"] + bt["losses"]) if bt else 0
     be = bt["breakeven_win_rate"] if bt else 54.0
-    past_ok = bool(bt and n_past >= 20 and bt["win_rate"] >= be + 3)
-    if st.session_state.get("strict", True) and sig.signal != "WAIT" and not past_ok:
-        found = sig.signal
-        sig.signal = "WAIT"
-        sig.reasons = [f"{found} setup found, but {pair} has not beaten the {be:.0f}% needed in past data (or has too few signals). Strict mode keeps you out."]
-    if not too_old and res.status == "ok":
-        resolve_pending(res.df, symbol, tf)
+
+    stamp = (symbol, tf, h, str(ind.index[-1]))
+    if not too_old and res.status == "ok" and st.session_state.get("_logged") != stamp:
+        resolve_pending(closed, symbol, tf)
         log_signal(pair, symbol, tf, sig, s)
+        st.session_state["_logged"] = stamp
 
     age_text = f"{int(max(age, 0))} s ago" if age < 120 else f"{int(age // 60)} min ago"
     last = ind.iloc[-1]
@@ -997,7 +1094,7 @@ def show_signal(pair: str, expiry: str):
         show_html(trade_timer_html(end, "Trade ends in"), 120)
     else:
         show_html(countdown_html(tfm), 96)
-    if not too_old and age > tfm * 60:
+    if not auto and not too_old and age > tfm * 60:
         st.markdown('<div class="note">A newer candle has closed - tap Get signal for a fresh one.</div>', unsafe_allow_html=True)
 
     if bt and n_past >= 20:
@@ -1010,18 +1107,42 @@ def show_signal(pair: str, expiry: str):
         st.info("Not enough past signals on this pair to check how it performed.")
     st.caption(f"Past results are simulated on public data. {QUOTEX_NOTE}")
 
+    tlog = st.session_state.get("trend_log")
+    if tlog:
+        with st.expander("🔔 Trend changes (this session)"):
+            for line in tlog[:10]:
+                st.write(line)
     with st.expander("📊 Chart"):
-        st.plotly_chart(simple_chart(ind, f"{pair} - {tf}", 60, skip_weekends=True), config={"displayModeBar": False})
+        st.plotly_chart(simple_chart(ind_full, f"{pair} - {tf}", 60, skip_weekends=True), config={"displayModeBar": False})
     with st.expander("Why this signal?"):
         if sig.confirmations:
             st.dataframe(pd.DataFrame(sig.confirmations), hide_index=True)
         for r in sig.reasons:
             st.write("• " + r)
-        st.caption(f"Data: {res.source}. Last candle {ind.index[-1]:%H:%M} UTC. Strength shows how many indicators agree - it is not a probability of winning.")
+        st.caption(f"Data: {res.source}. Last closed candle {ind.index[-1]:%H:%M} UTC. Strength shows how many indicators agree - it is not a probability of winning.")
     creds = telegram_creds()
     if creds and sig.signal != "WAIT" and st.button("Send to Telegram", key="tg_send"):
         ok, msg = send_message(creds[0], creds[1], format_signal_message(pair, tf, sig, expiry, RISK_WARNING))
         (st.success if ok else st.error)(msg)
+
+
+def safe_signal(pair: str, expiry: str):
+    """Errors inside an auto-refreshing block must never show a raw red crash - show a short note and retry."""
+    try:
+        show_signal(pair, expiry)
+    except Exception as exc:
+        log.exception("show_signal failed")
+        st.warning(f"Update problem ({type(exc).__name__}). Retrying automatically...")
+
+
+@st.fragment(run_every=5)
+def live_view(pair: str, expiry: str):
+    safe_signal(pair, expiry)
+
+
+@st.fragment
+def still_view(pair: str, expiry: str):
+    safe_signal(pair, expiry)
 
 
 def page_trade():
@@ -1030,16 +1151,14 @@ def page_trade():
     st.markdown('<div class="lbl">TRADE TIME</div>', unsafe_allow_html=True)
     expiry = st.radio("Trade time", TRADE_TIMES, horizontal=True, key="expiry", label_visibility="collapsed")
     with st.expander("Options"):
-        st.toggle("Strict mode (recommended): only signals backed by this pair's past results", value=True, key="strict")
-        st.toggle("Auto-update every 10 seconds", key="auto")
+        st.toggle("Auto-update every 5 seconds (live trend)", key="auto")
     if st.button("Get signal", type="primary", key="go"):
         st.cache_data.clear()
         st.session_state["want"] = True
     if not st.session_state.get("want"):
         st.markdown('<div class="hint">Choose a pair and trade time, then tap <b>Get signal</b></div>', unsafe_allow_html=True)
         return
-    view = st.fragment(run_every=10)(show_signal) if st.session_state.get("auto") else show_signal
-    view(pair, expiry)
+    (live_view if st.session_state.get("auto") else still_view)(pair, expiry)
 
 
 # ------------------------------------------------------------------ BEST PAIRS
@@ -1086,7 +1205,7 @@ def page_best():
     if not best:
         return
     rank = {"Passed": 0, "No edge": 1}
-    rows = sorted(best["rows"], key=lambda r: (rank.get(r["verdict"], 2), -(r.get("test_win") or 0)))
+    rows = sorted(best["rows"], key=lambda r: (rank.get(r["verdict"], 2), -(r.get("test_win") or 0), r["pair"]))
     st.dataframe(pd.DataFrame([{"Pair": r["pair"],
                                 "Result": ("✅ " if r["verdict"] == "Passed" else "❌ " if r["verdict"] == "No edge" else "") + r["verdict"],
                                 "Past win %": round(r["test_win"], 1) if r.get("test_win") is not None else None,
@@ -1156,10 +1275,13 @@ def page_settings():
         payout = c.number_input("Payout %", 50.0, 100.0, float(S.payout_pct), 1.0)
         cost = st.number_input("Cost (% of price)", 0.0, 1.0, float(S.cost_pct), 0.001, format="%.4f")
         drop = st.checkbox("Ignore the still-forming last candle (recommended)", S.drop_last_candle)
+        htf = st.checkbox("Higher-timeframe trend filter (recommended - fewer but cleaner signals)", S.use_htf)
         if st.form_submit_button("Save settings", type="primary"):
-            new = Settings(int(ema_fast), int(ema_slow), int(rsi_period), int(rsi_x), int(macd_fast), int(macd_slow),
-                           int(macd_signal), int(adx_p), float(min_adx), int(sr), int(min_score), S.horizon_bars,
-                           float(payout), float(cost), S.chart_bars, bool(drop))
+            new = replace(S, ema_fast=int(ema_fast), ema_slow=int(ema_slow), rsi_period=int(rsi_period),
+                          rsi_extreme=int(rsi_x), macd_fast=int(macd_fast), macd_slow=int(macd_slow),
+                          macd_signal=int(macd_signal), adx_period=int(adx_p), min_adx=float(min_adx),
+                          sr_lookback=int(sr), min_score=int(min_score), payout_pct=float(payout),
+                          cost_pct=float(cost), drop_last_candle=bool(drop), use_htf=bool(htf))
             errs = new.validate()
             if errs:
                 for e in errs:
@@ -1187,7 +1309,7 @@ page = st.radio("Menu", ["Trade", "Best Pairs", "History", "Settings"], horizont
                 label_visibility="collapsed", key="page")
 try:
     {"Trade": page_trade, "Best Pairs": page_best, "History": page_history, "Settings": page_settings}[page]()
-except Exception:
+except Exception as exc:
     log.exception("Unhandled error on page %s", page)
-    st.error("Something went wrong. Please tap Get signal again, or change the pair.")
+    st.error(f"Something went wrong ({type(exc).__name__}). Please tap Get signal again, or change the pair.")
 st.caption("⚠ " + RISK_WARNING)
